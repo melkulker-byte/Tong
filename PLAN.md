@@ -23,6 +23,7 @@ Background and open ideas live in [IDEAS.md](IDEAS.md).
 | **Talk** | Press start for a casual live chat around a shared mission | Third wheel, rescue button, recap |
 | **Ranked** | 3-minute match, alternating turns, Elo | Silent during play, then referee and coach |
 | **Duels** | Voice notes, 12 hours per move | Feedback after the match |
+| **[Speaking Puzzles](IDEAS.md#speaking-puzzles)** | Hear a situation and say one reply using a target word or phrase, no partner needed | Check whether the reply uses the phrase naturally and achieves the goal, then explain the result |
 | **Solo** | Mic-free practice | Builds exercises from your history |
 
 ## AI tutor in Talk
@@ -56,6 +57,7 @@ New users start with a placement check and a short starter path.
 - **XP and levels:** earned in every mode. Levels unlock harder situations.
 - **Assist credits:** earned by helping your partner speak.
 - **Rank:** Elo and seasons, kept separate from XP.
+- **Puzzle Elo** tracks solves and misses separately from Ranked. As it rises, puzzles ask you to handle trickier situations with less help.
 
 ## Safety and privacy
 

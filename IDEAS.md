@@ -30,22 +30,42 @@ Later, a quiet exercise asks you to complete the phrase. A few days on, you're b
 - **The stuck intermediate** knows enough to start a conversation, often around A2–B1, and rarely has someone at the right level available to finish one.
 - **The person who needs the language soon** has a new job, a move abroad or an everyday errand that keeps going sideways. A useful measure of progress is what they can now handle alone.
 
-## Three ways to play with pressure
+## Ways to play with pressure
 
 These can fit into the same day. Someone on a crowded train can practice quietly, reply to a rival at lunch and play live that evening.
 
 ### Solo Grind · I have a few quiet minutes
 
-Solo is **mic-free**, including the boss fights. Listening to an example is optional. Speaking belongs in Duels and Battles.
+Solo is **mic-free**, including the boss fights. Listening to an example is optional.
 
 - Pick a language and find a comfortable starting point through a quick placement check or a choice of level. Spanish was the first playground. Each language can have its own path and competitive community.
 - Follow short chapters through vocabulary, grammar and sentence patterns that might come up against players at your level. Translate, assemble a sentence, fill a gap, choose between plausible answers or listen and identify a phrase. Get a correction while the choice is still fresh.
 - Keep a personal **Weak Spots** deck. Misses in lessons and conversations land together, with the original context when available. A quick “knew it / missed it” review brings stubborn items back sooner and spaces out successful ones. Let players save a moment themselves, too.
 - A **Boss Battle** puts the whole chapter set under a clock. Passing opens harder material. A near miss points to a short practice set before the retry. Mastery, time pressure and the cost of retrying are separate things to experiment with.
 
+### Speaking Puzzles
+
+**The conversation freezes. What's your next move?** Like a chess puzzle, you drop into a position someone else has already played. Listen to the last line, see a goal and a word or phrase, then say one reply out loud. You can play in a spare minute without waiting for a partner.
+
+> Your friend says *“¿Quedamos a las ocho?”* — Shall we meet at eight?
+>
+> Your train leaves at eight. Suggest an earlier time using **antes**.
+
+*“¿Podemos quedar antes, a las siete?”* solves it. So does *“¿Qué tal una hora antes?”* Saying *“Antes de salir, tengo que comer”* uses the word but leaves your friend waiting for a time. The coach checks the meaning and the goal, accepts different natural answers and explains what worked or what you missed.
+
+**Each puzzle has a difficulty rating. You have a puzzle Elo.** Solving one above your rating earns a bigger bump. As your Elo climbs, Tong deals you harder positions. A miss brings the next puzzle a little closer to your comfort zone. Your Ranked standing stays untouched.
+
+| As you climb | Your next move |
+| --- | --- |
+| Start with a cue | Suggest an earlier time using *antes*. |
+| Work around a constraint | Your friend works until seven. Use *entre* to offer a window that works before your eight o'clock train. |
+| Handle a twist | Your friend can only meet at eight. Use *a menos que* (“unless”) to explain that you can't make it without a later train. Offer a backup plan if you can't switch tickets. |
+
+After a miss, hear one possible reply and try again for practice. A moment you froze in Talk could become tomorrow's puzzle. Later, try the same move in a different setting, like rescheduling a doctor's appointment.
+
 ### Audio Duels · Someone's waiting for my move
 
-The daily chess puzzle, played in voice notes. Match two people around a shared prompt. Listen to the last move, record a reply, preview or retake it, then send. The next person has time to think. Each reply should give them something to respond to.
+Play a conversation by correspondence. Match two people around a shared prompt. Listen to the last voice note, record a reply, preview or retake it, then send. The next person has time to think. Each reply should give them something to respond to.
 
 Several conversations can run at once. Bring turns due soon to the top, let players opt into reminders, and keep 
 finished exchanges available for listening back. Three rounds with twelve hours per move was one sketch. A deadline, a forfeit and a small effect on rank gave this slower game a little bite.
