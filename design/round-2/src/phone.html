@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tong phone views</title>
+<style>
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}body{background:#ececee;color:#17151c;font:500 17px/1.4 "Segoe UI",system-ui,sans-serif}
+.bar{position:sticky;z-index:2;left:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:18px 16px}
+.bar a,.bar button{min-height:46px;padding:0 18px;border:0;border-radius:99px;background:#fff;color:inherit;font:inherit;font-weight:650;cursor:pointer;text-decoration:none;display:grid;place-items:center}.bar [aria-pressed=true]{background:#17151c;color:#fff}.bar a{background:none}
+.row{display:flex;gap:32px;width:max-content;margin:auto;padding:6px 24px 40px}.scroll{overflow-x:auto}
+figure{width:390px}iframe{display:block;width:390px;height:844px;border:0;border-radius:44px;background:#fff;box-shadow:0 14px 40px rgb(20 16 30/.2)}figcaption{padding:0 0 12px;text-align:center;font-weight:700;font-size:20px}
+:focus-visible{outline:3px solid #2f5bff;outline-offset:3px}
+</style></head><body>
+<div class="bar"><a href="index.html">All concepts</a><button data-s="home" aria-pressed="true">Home</button><button data-s="solo" aria-pressed="false">Practice</button><button data-s="talk" aria-pressed="false">Video call</button><button data-s="recap" aria-pressed="false">Last talk</button></div>
+<div class="scroll"><div class="row"><figure><figcaption>Swash</figcaption><iframe title="Swash on a phone"></iframe></figure><figure><figcaption>Combo</figcaption><iframe title="Combo on a phone"></iframe></figure><figure><figcaption>Corner Booth</figcaption><iframe title="Corner Booth on a phone"></iframe></figure></div></div>
+<script>
+const PAGES = [/*PAGES*/];
+const frames = [...document.querySelectorAll('iframe')], all = [...document.querySelectorAll('[data-s]')];
+frames.forEach((f, i) => { f.srcdoc = PAGES[i].replace('</head>', '<style>html{scrollbar-width:none}</style></head>'); });
+all.forEach(b => b.onclick = () => { all.forEach(x => x.setAttribute('aria-pressed', x === b)); frames.forEach(f => f.contentWindow.Tong?.go(b.dataset.s)); });
+</script></body></html>

@@ -1,0 +1,50 @@
+@import '@fontsource-variable/host-grotesk';
+
+:root { --night: #05262f; --deep: #0a3742; --rise: #12505c; --cream: #fff4df; --pale: #b5dcd6; --lamp: #ffd08a; --coral: #ff6f5b; --ink: #1c2a2d; --stop: #d63a28; color-scheme: dark; }
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html { height: 100%; -webkit-text-size-adjust: 100%; background: var(--night); }
+body { margin: 0; min-height: 100dvh; overflow-x: clip; background: var(--night); color: var(--cream); font: 500 17px/1.45 'Host Grotesk Variable', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2 { line-height: 1; letter-spacing: -.04em; font-weight: 700; text-wrap: balance; }
+a { color: inherit; text-decoration: none; }
+button, input, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: pointer; padding: 0; touch-action: manipulation; }
+button:disabled { cursor: default; opacity: .55; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.cta { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 62px; padding: 0 28px; border-radius: 20px; background: var(--lamp); color: #2a1406; font-size: 19px; font-weight: 700; letter-spacing: -.015em; transition: background .2s, transform .15s; }
+.cta:hover:enabled, a.cta:hover { background: #ffe0b0; }
+.cta:active { transform: scale(.97); }
+.ghost { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 0 20px; border-radius: 18px; background: rgb(255 244 223 / .13); font-weight: 650; }
+.ghost:hover { background: rgb(255 244 223 / .22); }
+.row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 13px 18px; border-radius: 20px; background: var(--deep); text-align: left; transition: background .2s; }
+a.row:hover, button.row:hover { background: var(--rise); }
+.row b { display: block; font-size: 18px; letter-spacing: -.015em; font-weight: 700; line-height: 1.2; }
+.row span { color: var(--pale); line-height: 1.3; }
+.row b { color: var(--cream); }
+.field { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 7px; border-radius: 24px; background: var(--cream); color: var(--ink); }
+.field:focus-within { box-shadow: 0 0 0 4px var(--lamp); }
+.field input { width: 100%; min-height: 54px; padding: 0 14px; border: 0; outline: 0; background: none; font-size: 20px; font-weight: 600; }
+.field input::placeholder { color: #66777a; opacity: 1; }
+.check { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; padding: 14px 18px; border-radius: 20px; background: var(--deep); cursor: pointer; line-height: 1.35; }
+.check input { width: 26px; height: 26px; margin: 0; accent-color: var(--lamp); }
+.check b { display: block; }
+.check span { color: var(--pale); }
+.oops { color: #ffb9ac; font-weight: 600; }
+
+/* A plain page: a column on phones, centred on desktop. */
+.page { display: grid; gap: 14px; align-content: start; width: min(100%, 680px); margin: auto; padding: 88px 16px 110px; }
+.page h1 { font-size: clamp(38px, 9vw, 60px); margin-bottom: 8px; }
+.page > p { color: var(--pale); }
+
+/* Someone talking, full bleed, with words over them. */
+.shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgb(3 24 30 / .72), transparent 22%, transparent 42%, rgb(3 24 30 / .93) 86%); }
+.subs { text-align: center; max-width: min(100%, 900px); text-wrap: balance; }
+.subs b { display: block; font-size: clamp(29px, 3.9vw, 52px); line-height: 1.08; letter-spacing: -.03em; font-weight: 650; }
+.subs span { display: block; margin-top: 7px; font-size: clamp(17px, 1.5vw, 20px); color: #dcebe6; }
+
+@media (min-width: 900px) { .page { padding-top: 124px; } .row { border-radius: 22px; padding: 14px 20px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

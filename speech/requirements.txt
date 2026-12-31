@@ -1,0 +1,11 @@
+# Install torch first, for your GPU: pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu126
+torchaudio
+transformers>=5.27
+accelerate
+fastapi
+uvicorn[standard]
+python-multipart
+soundfile
+librosa
+sentencepiece
+protobuf

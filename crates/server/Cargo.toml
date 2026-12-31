@@ -1,0 +1,25 @@
+[package]
+name = "tong-server"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+tong-core = { path = "../core" }
+serde.workspace = true
+serde_json.workspace = true
+uuid = { workspace = true, features = ["v4"] }
+axum = { version = "0.8.9", features = ["ws", "multipart"] }
+tokio = { version = "1.55.1", features = ["full"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "uuid", "json", "migrate", "macros", "runtime-tokio"] }
+tower-http = { version = "0.7.1", features = ["fs", "trace", "set-header"] }
+reqwest = { version = "0.13.6", default-features = false, features = ["json", "multipart", "rustls"] }
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"
+sha2 = "0.11.3"
+rand = "0.10.5"
+hmac = "0.13.0"
+base64 = "0.23.1"
+futures-util = "0.3.34"
+dotenvy = "0.15.7"
+anyhow = "1.0.105"

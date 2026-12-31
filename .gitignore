@@ -1,0 +1,10 @@
+/target
+/.tools
+/data
+.env
+node_modules
+/web/build
+/web/.svelte-kit
+/web/src/lib/wasm
+/speech/.venv
+__pycache__

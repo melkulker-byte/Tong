@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tong: Corner Booth</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..800&display=swap">
+<link rel="stylesheet" href="shared.css">
+<style>
+:root{--night:#05262f;--deep:#0a3742;--rise:#12505c;--cream:#fff4df;--pale:#b5dcd6;--lamp:#ffd08a;--coral:#ff6f5b;color-scheme:dark}
+body{background:var(--night);color:var(--cream);font:500 17px/1.45 "Host Grotesk",system-ui,sans-serif}
+h1,h2{line-height:1;letter-spacing:-.04em;font-weight:700}
+:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+.cta{display:flex;align-items:center;justify-content:center;gap:12px;min-height:62px;padding:0 28px;border-radius:20px;background:var(--lamp);color:#2a1406;font-size:19px;font-weight:700;letter-spacing:-.015em;transition:background .2s,transform .15s}.cta:hover{background:#ffe0b0}.cta:active{transform:scale(.97)}
+.ghost{min-height:54px;padding:0 20px;border-radius:18px;background:rgb(255 244 223/.13);font-weight:650}.ghost:hover{background:rgb(255 244 223/.22)}
+
+.top{position:absolute;z-index:6;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:20px 22px}
+.logo{font-size:27px;font-weight:800;letter-spacing:-.065em}.streak{display:flex;gap:6px;align-items:center;font-weight:700}.streak .ic{color:var(--lamp)}
+.tabs{position:fixed;z-index:20;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,1fr);padding:6px 14px max(8px,env(safe-area-inset-bottom));background:var(--night)}
+.tabs button{display:grid;justify-items:center;gap:3px;min-height:56px;align-content:center;font-size:14px;font-weight:600;color:#9cc4c0}.tabs [aria-current]{color:var(--lamp)}
+[data-at=talk] .tabs,[data-at=talk] .top.main{display:none}
+
+/* home: the street outside, with one seat free */
+.home{position:relative;min-height:100dvh;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.scene{position:absolute;inset:0 0 auto;width:100%;height:max(66dvh,520px)}
+.home h1{position:absolute;z-index:4;left:22px;right:22px;top:80px;font-size:clamp(44px,12.500vw,58px)}
+.panel{position:relative;z-index:5;display:grid;gap:10px;margin-top:max(57dvh,460px);padding:12px 14px 88px;background:linear-gradient(transparent,var(--night) 90px)}
+.panel .cta{min-height:68px;font-size:21px}
+.row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;min-height:76px;padding:13px 18px;border-radius:20px;background:var(--deep);text-align:left;white-space:normal;transition:background .2s}button.row:hover{background:var(--rise)}
+.row b{display:block;color:var(--cream);font-size:18px;letter-spacing:-.015em;font-weight:700;line-height:1.2}.row span{color:var(--pale);line-height:1.3}
+.lights{display:flex;gap:6px}.lights i{width:11px;height:26px;border-radius:4px;background:#27606a}.lights i.on{background:var(--lamp)}
+.steam path{animation:steam 3.500s ease-in-out infinite alternate}.steam path+path{animation-delay:-1.500s}@keyframes steam{from{transform:translateY(4px);opacity:.45}to{transform:translateY(-5px);opacity:1}}
+.seat{animation:glow 1.900s ease-in-out infinite alternate}@keyframes glow{from{opacity:.25}to{opacity:1}}
+.home .scene{transition:transform 2s cubic-bezier(.6,0,.2,1)}
+
+/* full-screen video, film style */
+.film{position:relative;height:100dvh;overflow:hidden;background:#3f7b7c}
+.film>.person{position:absolute;inset:0}
+.shade{position:absolute;inset:0;background:linear-gradient(rgb(3 24 30/.72),transparent 22%,transparent 42%,rgb(3 24 30/.93) 86%)}
+.hud{position:absolute;z-index:4;inset:0 0 auto;display:flex;align-items:flex-start;gap:14px;padding:18px 20px}
+.hud p{flex:1;font-weight:650;font-size:18px;line-height:1.25}.hud p small{display:block;font-size:15px;font-weight:550;color:#d9ece6}.hud time{font-weight:700;font-variant-numeric:tabular-nums}
+.selfcam{position:absolute;z-index:4;right:16px;top:74px;width:104px;aspect-ratio:3/4;overflow:hidden;border-radius:20px;background:#ecd8bd;box-shadow:0 12px 30px rgb(0 0 0/.35)}
+.low{position:absolute;z-index:5;inset:auto 0 0;padding:0 18px max(18px,env(safe-area-inset-bottom));display:grid;gap:20px;justify-items:center}
+.subs{text-align:center;max-width:min(100%,900px);text-wrap:balance}.subs b{display:block;font-size:clamp(29px,3.900vw,52px);line-height:1.08;letter-spacing:-.03em;font-weight:650}.subs[data-cap=you] b{color:var(--lamp)}.subs span{display:block;margin-top:7px;font-size:clamp(17px,1.500vw,20px);color:#dcebe6}
+.ctl{display:flex;gap:9px;padding:8px;border-radius:26px;background:rgb(5 38 47/.88)}.ctl button{display:grid;place-items:center;width:54px;height:54px;border-radius:18px;transition:background .2s}.ctl button:hover{background:var(--rise)}.ctl [aria-pressed=true]{background:var(--cream)!important;color:var(--night)}
+.ctl .res{display:flex;gap:9px;justify-content:center;width:auto;padding:0 18px;background:var(--lamp);color:#2a1406;font-weight:700}.ctl .res:hover{background:#ffe0b0}.ctl .end{background:#d63a28}.ctl .end:hover{background:#b92c1c}
+.stuck .res{animation:lamp 1.100s infinite alternate}@keyframes lamp{to{box-shadow:0 0 0 7px rgb(255 208 138/.35)}}
+.hint{width:100%;max-width:560px;padding:20px;border-radius:26px;background:var(--cream);color:#1c2a2d;animation:in .35s cubic-bezier(.2,1,.3,1)}@keyframes in{from{transform:translateY(24px);opacity:0}}
+.hint p{font-weight:650;color:#4b5c5e}.hint b{display:block;margin:3px 0 16px;font-size:clamp(27px,3vw,38px);line-height:1.08;letter-spacing:-.03em}.hint div{display:flex;flex-wrap:wrap;gap:8px}.hint button{flex:1;min-height:52px;padding:0 16px;border-radius:16px;background:var(--night);color:var(--cream);font-weight:700}.hint button+button{background:#ecdfc6;color:#1c2a2d}
+.helping .subs{display:none}
+.find{position:fixed;inset:0;z-index:30;display:none;overflow:hidden;background:var(--night)}.matching .find{display:block}.find svg{position:absolute;inset:0;width:100%;height:100%;animation:walk 2.300s cubic-bezier(.5,0,.3,1) both;transform-origin:50% 56%}@keyframes walk{to{transform:scale(2.300)}}
+.find h2{position:absolute;left:0;right:0;bottom:0;padding:90px 20px max(56px,9dvh);background:linear-gradient(transparent,var(--night) 58%);text-align:center;font-size:clamp(38px,6vw,76px)}
+
+/* practice: the call, paused on you */
+.solo{min-height:100dvh;display:grid;grid-template-rows:minmax(300px,1fr) auto;padding-bottom:74px}
+.still{position:relative;overflow:hidden;background:#3f7b7c}.still>.person{position:absolute;inset:0}
+.still .subs{position:absolute;z-index:3;inset:auto 18px 26px;margin:auto}
+.paused{position:absolute;z-index:3;right:18px;top:78px;display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:rgb(5 38 47/.82);transition:transform .4s,opacity .4s}.paused::before{content:"";width:21px;height:23px;border:solid var(--cream);border-width:0 7px}.answered .paused{transform:scale(1.700);opacity:0}
+.still .person *{animation-play-state:paused}.answered .still .person *{animation-play-state:running}
+.reply{display:grid;gap:12px;padding:22px 18px 20px}.reply h2{font-size:26px}
+.field{display:grid;grid-template-columns:1fr auto;gap:8px;padding:7px;border-radius:24px;background:var(--cream);color:#1c2a2d}
+.field:focus-within{box-shadow:0 0 0 4px var(--lamp)}.field input{width:100%;min-height:54px;padding:0 14px;border:0;outline:0;background:none;font-size:20px;font-weight:600}.field input::placeholder{color:#66777a;opacity:1}
+.field button{display:grid;place-items:center;width:54px;border-radius:18px;background:var(--night);color:var(--cream)}.field button:hover{background:var(--rise)}
+.under{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:54px}.under p{color:var(--pale)}
+
+/* recap: scrub back through the call */
+.recap{min-height:100dvh;display:grid;gap:16px;padding:76px 14px 96px}
+.recap h1{padding:0 6px;font-size:clamp(38px,10.500vw,50px)}
+.frame{position:relative;min-height:330px;overflow:hidden;border-radius:30px;background:#d9bd98}.frame>.person{position:absolute;inset:0}.frame .subs{position:absolute;z-index:3;inset:auto 18px 24px;margin:auto}
+.frame .subs s{display:block;margin-bottom:4px;font-size:19px;color:#f0e2cc;text-decoration-thickness:2px;text-decoration-color:var(--coral)}.frame .subs s.q{text-decoration:none}.frame .subs b{animation:in .45s .25s both cubic-bezier(.2,1,.3,1)}
+.scrub{position:relative;height:52px;margin:0 12px}.scrub::before,.scrub i{content:"";position:absolute;left:-6px;right:-6px;top:23px;height:6px;border-radius:9px;background:var(--rise)}.scrub i{right:auto;width:calc(var(--at)*1% + 6px);background:var(--lamp);transition:width .5s cubic-bezier(.3,1,.4,1)}
+.scrub button{position:absolute;z-index:2;left:calc(var(--x)*1%);top:0;width:52px;height:52px;margin-left:-26px;display:grid;place-items:center}.scrub button::before{content:"";width:20px;height:20px;border-radius:50%;background:var(--cream);box-shadow:0 0 0 5px var(--night);transition:transform .25s}.scrub [aria-pressed=true]::before{transform:scale(1.500);background:var(--lamp)}
+.chap{display:grid;gap:8px}.chap .row{width:100%}.chap .row time{color:var(--pale);font-variant-numeric:tabular-nums;font-weight:650}.chap [aria-pressed=true]{background:var(--rise);box-shadow:inset 0 0 0 2px var(--lamp)}
+.why{color:var(--pale);padding:4px 6px}.acts{display:grid;gap:8px}
+
+@media(min-width:900px){
+.top{padding:26px 36px}.top .streak{margin-left:auto}
+.tabs{inset:18px auto auto 50%;transform:translateX(-50%);display:flex;gap:2px;padding:5px;border-radius:22px;background:rgb(5 38 47/.88)}.tabs button{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 20px;border-radius:17px;font-size:16px;color:var(--pale)}.tabs button:hover{color:#fff}.tabs [aria-current]{background:var(--cream);color:var(--night)!important}.tabs .ic{display:none}
+.home{height:100dvh;min-height:660px}.scene{height:100%}.home h1{left:0;right:0;text-align:center;top:104px;font-size:clamp(60px,7vw,108px)}
+.panel{margin:0;grid-template-columns:1.150fr 1fr 1fr 1fr;padding:80px 28px 28px;gap:12px;background:linear-gradient(transparent,var(--night) 92%)}.panel .cta{min-height:88px}.row{border-radius:22px;padding:14px 20px;min-height:88px}
+.selfcam{top:auto;bottom:24px;right:24px;width:clamp(200px,19vw,300px);aspect-ratio:4/3;border-radius:26px}.hud{padding:26px 30px}.low{padding-bottom:26px}
+.solo{grid-template-columns:1.500fr minmax(400px,1fr);grid-template-rows:1fr;padding:92px 24px 24px;gap:12px}.still{border-radius:34px}.reply{align-content:center;padding:32px}.reply h2{font-size:clamp(38px,3.600vw,56px);margin-bottom:10px}
+.recap{height:100dvh;min-height:680px;padding:92px 28px 28px;grid-template-columns:1.700fr minmax(360px,1fr);grid-template-rows:auto 1fr auto;gap:14px 24px}.recap h1{grid-column:1/-1;font-size:clamp(44px,4.600vw,68px)}.frame{min-height:0;border-radius:34px}.scrub{grid-row:3}.side{grid-column:2;grid-row:2/4;display:grid;align-content:space-between;gap:14px}.chap .row{min-height:84px}
+}
+@media(max-width:899px){.side{display:contents}.chap{display:none}.recap{min-height:100dvh;grid-template-rows:auto minmax(300px,1fr)}.ctl{gap:4px;padding:7px}.ctl button{width:48px}.ctl .res{padding:0 13px}}
+@media(min-width:900px){.why b{display:none}.paused{top:20px}}
+.why b{color:var(--lamp)}
+</style>
+</head>
+<body>
+<nav class="tabs" aria-label="Main"><button data-go="home" data-ic="home">Home</button><button data-go="solo" data-ic="practice">Practice</button><button data-go="recap" data-ic="talks">Last talk</button></nav>
+<div class="top main"><span class="logo">tong</span><span class="streak"><i data-ic="flame"></i>6 days</span></div>
+<main>
+<section data-screen="home"><div class="home"><svg class="scene" id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+  <h1>There’s a seat free</h1>
+  <div class="panel"><button class="cta" data-go="talk" data-match data-ic="cam">Join a video call</button>
+    <button class="row" data-go="solo"><span><b>Go back to that moment</b>You froze saying where to sit</span><i data-ic="arrow"></i></button>
+    <button class="row" data-go="recap"><span><b>Your talk with Theo</b>Three things to fix</span><i data-ic="arrow"></i></button>
+    <div class="row"><span><b>34 minutes spoken</b>Five nights this week</span><div class="lights" aria-hidden="true"><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div></div></div></div></section>
+
+<section data-screen="solo" hidden><div class="solo" id="solo">
+  <div class="still" data-person="theo"><div class="shade"></div><span class="paused"></span><div class="subs"><b id="line" lang="es">¿Comemos adentro o afuera?</b><span id="lineEn">Shall we eat inside or outside?</span></div></div>
+  <form class="reply" id="reply"><h2 id="ask">Say you’d rather sit outside</h2><div class="field"><label class="vh" for="ans">Your reply in Spanish</label><input id="ans" lang="es" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Type it in Spanish"><button aria-label="Send reply" data-ic="arrow"></button></div>
+    <div class="under"><p id="say" aria-live="polite">Theo’s waiting. Take your time.</p><button type="button" class="ghost" id="tip">Hint</button></div><button type="button" class="cta" id="use" data-go="talk" data-match hidden>Use it in a real call</button></form>
+</div></section>
+
+<section data-screen="talk" hidden><div class="film" data-person="theo"><div class="shade"></div>
+  <div class="hud"><p>Theo<small>Pick a day, a seat and a time: <span data-goals-done>0</span> of 3</small></p><time data-clock>4:12</time></div>
+  <div class="selfcam" data-person="you"></div>
+  <div class="low"><div class="subs" data-cap aria-live="off"><b data-cap-es lang="es"></b><span data-cap-en></span></div>
+    <div class="hint" data-help hidden aria-live="polite"><p data-help-kind></p><b data-help-text></b><div><button data-help-more></button><button data-help-done>I’ve got it</button></div></div>
+    <div class="ctl"><button data-mute data-ic="mic" aria-label="Mute" aria-pressed="false"></button><button data-cam data-ic="cam" aria-label="Turn camera off" aria-pressed="false"></button><button class="res" data-rescue data-ic="help">Help me</button><button data-more data-ic="more" aria-label="Report or block"></button><button class="end" data-go="recap" data-ic="leave" aria-label="Leave call"></button></div></div>
+</div><div class="find" role="status"><svg id="scene2" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><h2>Taking your seat</h2></div></section>
+
+<section data-screen="recap" hidden><div class="recap"><h1>Three moments worth another look</h1>
+  <div class="frame" data-person="you"><div class="shade"></div><div class="subs" id="fx" aria-live="polite"></div></div>
+  <div class="scrub" id="scrub"><i></i></div>
+  <div class="side"><div><div class="chap" id="chap"></div><p class="why" id="why"></p></div><div class="acts"><button class="cta" data-go="solo">Practice this moment</button><button class="ghost" id="friend">Talk to Theo again</button></div></div>
+</div></section>
+</main>
+<script src="shared.js"></script>
+<script>
+{ const { $, $$, FIXES, S } = Tong;
+/* the diner at night, painted flat like a 90s cartoon background */
+const guest = (x, flip, skin, hair, top, long) => `<g transform="translate(${x} 0) scale(${flip ? -1 : 1} 1)"><path fill="${hair}" d="M-36 498c-6-44 14-64 40-64s44 18 40 58${long ? 'l4 46h-80z' : 'l-8 16h-66z'}"/><path fill="${skin}" d="M-10 520h26v32h-26z"/><path fill="${top}" d="M-58 640c0-58 14-90 48-98 8 10 20 10 28 0 34 8 44 40 44 98z"/><path fill="#000" opacity=".16" d="M-58 640c0-58 14-90 40-96-12 26-18 60-18 96z"/><path fill="${skin}" d="M-26 482c0-22 14-32 32-32s32 12 32 34c0 28-14 46-31 46-19 0-33-20-33-48z"/><path fill="${hair}" d="M-32 494c-8-40 14-56 38-54 22 0 36 14 34 38-16 2-30-6-38-16-6 14-18 24-34 32z"/><g fill="#1d1518"><circle cx="8" cy="490" r="3.500"/><circle cx="28" cy="490" r="3.500"/></g><path fill="none" stroke="#7c2b2b" stroke-width="3.500" stroke-linecap="round" d="M12 510q8 6 15-1"/></g>`;
+const win = (cx, L, R, hot) => `<g><path fill="${hot ? '#ffdf9f' : '#f3b768'}" d="M${cx - 142} 400h284v240h-284z"/><path fill="${hot ? '#ffedc4' : '#ffd08a'}" d="M${cx - 30} 400h60l92 240h-244z"/>
+<path fill="#c8402f" d="M${cx - 142} 500h34q18 0 18 20v120h-52z"/><path fill="#a32e22" d="M${cx - 142} 500h12v140h-12z"/><path fill="#c8402f" d="M${cx + 142} 500h-34q-18 0-18 20v120h52z"/><path fill="#a32e22" d="M${cx + 142} 500h-14v140h14z"/>
+${hot ? `<path class="seat" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 13" d="M${cx + 34} 632c0-54 14-84 44-92-22-14-28-34-24-54 6-28 44-30 54-4 6 22-2 42-18 58 26 8 40 36 42 92"/>` : ''}${L ? guest(cx - 78, 0, ...L) : ''}${R ? guest(cx + 78, 1, ...R) : ''}
+<path stroke="#5a2a20" stroke-width="4" d="M${cx} 400v22"/><path fill="#d94a36" d="M${cx - 34} 446q4-26 34-26t34 26z"/><path fill="#fff6dd" d="M${cx - 22} 446h44q-6 10-22 10t-22-10z"/>
+<path fill="#fff4df" d="M${cx - 62} 598h124v12h-124z"/><path fill="#8b5a3c" d="M${cx - 8} 610h16v30h-16z"/><path fill="#fff" d="M${cx - 32} 576h22v14q0 8-11 8t-11-8z"/><path fill="${hot ? '#fff' : '#ff9d8c'}" d="M${cx + 12} ${hot ? 576 : 562}h20l-4 36h-12z"/>
+<path fill="none" stroke="#e9f3ec" stroke-width="12" d="M${cx - 142} 400h284v240h-284z"/><path fill="#fff" opacity=".17" d="M${cx + 40} 406h44l-92 228h-44z"/></g>`;
+const W = [160, 480, 800, 1120, 1440];
+const scene = `<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#07323f"/><stop offset=".6" stop-color="#1b6b75"/><stop offset="1" stop-color="#f3a683"/></linearGradient><linearGradient id="road" x2="0" y2="1"><stop stop-color="#0d4350"/><stop offset="1" stop-color="#05262f"/></linearGradient></defs>
+<path fill="url(#sky)" d="M0 0h1600v420H0z"/><circle cx="1290" cy="130" r="62" fill="#ffe7bd"/><path fill="#f4cf9a" d="M1310 72a62 62 0 0 1-2 117 78 78 0 0 0 2-117z"/>
+<g fill="#ffe7bd"><circle cx="300" cy="50" r="4"/><circle cx="520" cy="120" r="3"/><circle cx="1010" cy="70" r="4"/><circle cx="60" cy="210" r="3"/></g>
+<path fill="#1f7480" d="M0 250h90v-40h70v60h80v-90h100v70h70v-30h90v80h130v-50h60v90H0zM960 330v-90h80v30h90v-80h70v60h90v-40h110v60h70v-90h60v70h70v90z"/>
+<path fill="#0f5361" d="M0 310h130v-50h80v40h120v-60h70v70h150v40H0zM1050 350v-60h110v-40h90v50h120v-70h80v60h150v60z"/><g fill="#ffd08a"><path d="M150 276h12v16h-12zM180 276h12v16h-12zM350 262h12v16h-12zM376 288h12v16h-12zM1176 270h12v16h-12zM1400 250h12v16h-12zM1426 276h12v16h-12zM40 330h12v12H40z"/></g>
+<path fill="#0b3f4b" d="M0 372q0-36 36-36h1528q36 0 36 36v28H0z"/><path fill="#ff6f5b" d="M0 352h1600v12H0z"/><path fill="#ffc7b3" d="M0 355h1600v4H0z"/>
+<g transform="translate(950 334) scale(.72) translate(-950 -330)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#ff6f5b" stroke-width="15" opacity=".3"><path d="M900 262h96v40q0 28-28 28h-40q-28 0-28-28zM996 274h12q18 0 18 18t-18 18h-14"/></g><g stroke="#ffd9cf" stroke-width="6"><path d="M900 262h96v40q0 28-28 28h-40q-28 0-28-28zM996 274h12q18 0 18 18t-18 18h-14"/></g><g class="steam" stroke="#a8f0e4" stroke-width="6"><path d="M930 246q-10-12 0-22t0-22"/><path d="M964 246q-10-12 0-22t0-22"/></g></g>
+<path fill="#e9f3ec" d="M0 388h1600v272H0z"/>
+${win(W[0], ['#d99a74', '#3a1f1a', '#2f8f86', 1], ['#f0c29c', '#c9772e', '#5f4a8a'])}${win(W[1], ['#8a5a3f', '#1d1518', '#ff8f7a', 1], ['#e8b48e', '#5a2f22', '#e9c04a'])}${win(W[2], ['#b9794f', '#2a1a1c', '#f2b632'], null, 1)}${win(W[3], ['#f3cba8', '#8d8f94', '#3b6fb0'], ['#7a4c36', '#1d1518', '#e9f3ec', 1])}${win(W[4], ['#c98a62', '#5a2f22', '#ff8f7a'], ['#f0c29c', '#2a1a1c', '#2f8f86', 1])}
+<path fill="#d94a36" d="M0 660h1600v64H0z"/><path fill="#fff4df" d="M0 676h1600v8H0z"/><path fill="#a32e22" d="M0 708h1600v16H0z"/>
+<g>${Array.from({ length: 58 }, (_, i) => `<path fill="${i % 2 ? '#12242a' : '#fff4df'}" d="M${i * 28} 724h28v16h-28z"/>`).join('')}</g>
+<path fill="#1c6370" d="M0 740h1600v26H0z"/><path fill="url(#road)" d="M0 766h1600v134H0z"/>
+${W.map((x, i) => `<path fill="#ffd08a" opacity="${i === 2 ? .55 : .3}" d="M${x - 110} 776h220l-14 12h-190zM${x - 84} 796h176l-12 10h-150zM${x - 96} 816h140l-8 9h-120zM${x - 50} 836h110l-8 8h-88z"/>`).join('')}<path fill="#ff6f5b" opacity=".5" d="M880 780h130l-10 8H888zM906 806h86l-8 8h-70z"/>`;
+$('#scene').innerHTML = scene; $('#scene2').innerHTML = scene.replaceAll('url(#', 'url(#b').replaceAll('id="', 'id="b');
+
+/* practice */
+const ans = $('#ans'), say = $('#say'), solo = $('#solo'), tip = $('#tip'), use = $('#use'); let tips = 0;
+const HINTS = ['Start with the word for “I prefer”.', 'Prefiero sentarme…', 'Prefiero sentarme afuera.'];
+const reset = () => { tips = 0; solo.classList.remove('answered'); ans.value = ''; ans.disabled = false; use.hidden = true; tip.hidden = false; tip.textContent = 'Hint'; say.textContent = 'Theo’s waiting. Take your time.'; $('#line').textContent = '¿Comemos adentro o afuera?'; $('#lineEn').textContent = 'Shall we eat inside or outside?'; };
+tip.onclick = () => { say.textContent = HINTS[tips]; tips = Math.min(2, tips + 1); tip.textContent = 'More help'; ans.focus(); };
+$('#reply').onsubmit = e => { e.preventDefault(); const v = ans.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, '').trim().replace(/\s+/g, ' ');
+  if (!v) { say.textContent = 'Type a reply first, or ask for a hint.'; return; }
+  if (/^(yo )?prefiero (?:(?:sentarme|comer|cenar|estar|que comamos|que cenemos) )?a?fuera$/.test(v)) { solo.classList.add('answered'); ans.disabled = true; tip.hidden = true; use.hidden = false; say.textContent = 'That works. We’ll bring this back in three days.'; $('#line').textContent = '¡Buena idea! Hay mesas en la terraza.'; $('#lineEn').textContent = 'Good idea! There are tables on the terrace.'; use.focus({ preventScroll: true }); return; }
+  say.textContent = /adentro/.test(v) ? 'Adentro means inside. You want the other one.' : /soy|estoy/.test(v) ? 'That says where you are. Say what you prefer.' : !/prefier/.test(v) ? 'Try starting with prefiero.' : 'Nearly. Check the ending of your sentence.'; };
+
+/* recap */
+$('#chap').innerHTML = FIXES.map((f, i) => `<button class="row" data-i="${i}"><span><b lang="es">${f.better}</b>${f.tag}</span><time>${f.at}</time></button>`).join('');
+$('#scrub').insertAdjacentHTML('beforeend', FIXES.map((f, i) => `<button data-i="${i}" style="--x:${f.pos}" aria-label="${f.tag}, at ${f.at}"></button>`).join(''));
+const pick = i => { const f = FIXES[i]; $$('#chap [data-i],#scrub [data-i]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i)); $('#scrub').style.setProperty('--at', f.pos); $('#fx').innerHTML = `<s class="${f.quiet ? 'q' : ''}" ${f.quiet ? '' : 'lang="es"'}>${f.said}</s><b lang="es">${f.better}</b><span>${f.en}</span>`; $('#why').innerHTML = `<b>${f.tag}, ${f.at}.</b> ${f.why}`; };
+$('#chap').onclick = $('#scrub').onclick = e => { const b = e.target.closest('[data-i]'); if (b) pick(+b.dataset.i); };
+$('#friend').onclick = e => { e.target.textContent = 'We’ll ask Theo'; };
+Tong.onScreen(n => n === 'solo' && reset()); pick(1); Tong.start(); }
+</script>
+</body>
+</html>
