@@ -1,0 +1,12 @@
+# Only what the Dockerfile copies. Everything else, including .env and 13 GB of models, stays out.
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!web
+web/node_modules
+web/build
+web/.svelte-kit
+web/src/lib/wasm
+web/tests
+**/.env*

@@ -1,0 +1,40 @@
+# Render Blueprint: the app and its database, on Render's free plans. Steps are in HOSTING.md.
+# Before real people use it, change the two plans to 0.5c-512mb and 0.1c-256mb (about $13 a month).
+services:
+  - type: web
+    name: tong
+    runtime: docker
+    # Free: sleeps after 15 quiet minutes and takes about a minute to wake.
+    plan: free
+    # Can't be changed later. This is the US East region.
+    region: virginia
+    branch: main
+    # A deploy interrupts calls, so you choose when.
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/health
+    # Never add a disk. Render keeps copies of disks for 7 days, and we promise to delete recordings.
+    # One instance only: who is in a call lives in memory.
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: tong-db, property: connectionString }
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: CALLS_PER_DAY
+        value: "50"
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      # Turns on transcripts, recaps and live help. The app works without it.
+      - key: OPENROUTER_API_KEY
+        sync: false
+databases:
+  - name: tong-db
+    # Free: expires after 30 days, with 14 more to upgrade before it's deleted. No backups.
+    plan: free
+    region: virginia
+    postgresMajorVersion: "18"
+    # Only the app can reach it, never the internet.
+    ipAllowList: []

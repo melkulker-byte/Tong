@@ -11,3 +11,12 @@ export function ago(t: number, now = Date.now()) {
 	const d = day(now) - day(t);
 	return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 7 ? `${d} days ago` : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
+
+/** Moves points on a 0 to 100 line apart, keeping their order, so a finger can reach every one. */
+export function spread(at: number[]): number[] {
+	const gap = Math.min(16, 100 / Math.max(1, at.length - 1));
+	let edge = -gap;
+	const right = at.map((x) => (edge = Math.max(x, edge + gap)));
+	edge = 100 + gap;
+	return right.reverse().map((x) => (edge = Math.min(x, edge - gap))).reverse();
+}

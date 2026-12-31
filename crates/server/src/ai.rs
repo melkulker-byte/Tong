@@ -4,19 +4,31 @@
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use std::time::Duration;
+use axum::body::Bytes;
+use base64::{Engine, engine::general_purpose::STANDARD};
+use futures_util::{StreamExt, TryStreamExt, stream};
+use std::time::{Duration, Instant};
 use tong_core::{content::{Exercise, Mission}, recap::{self, Checked, TutorFix, Turn, Word}};
 
 pub struct Endpoint {
     url: String,
     key: String,
+    /// OpenRouter passes requests on to other companies, so each one says which kind it may go to.
+    router: bool,
 }
 pub struct Ai {
-    http: reqwest::Client,
+    pub http: reqwest::Client,
     pub speech: Option<Endpoint>,
     pub tutor: Option<Endpoint>,
     model: String,
 }
+
+/// The recap queue gives a job 15 minutes, and there are two people to listen to.
+const WAKING: Duration = Duration::from_secs(240);
+
+/// Rented speech models have a minute to answer, so long recordings go in pieces, a few at a time.
+const PIECE_MS: usize = 120_000;
+const AT_ONCE: usize = 4;
 
 const VOICE: &str = "You coach adults learning Spanish. The transcript comes from speech recognition, so ignore spelling, accents, punctuation, fillers, repeats and false starts. \
 All natural Spanish is right: accept every region's words and grammar, including vos, ustedes, ordenar, and casual speech. Never suggest a change of style. \
@@ -41,6 +53,25 @@ fn wav(pcm: &[u8]) -> Vec<u8> {
     w
 }
 
+/// Cuts a recording where it's quietest, near the end of each piece, so no word is split in two.
+/// Each piece comes with its start in milliseconds.
+fn pieces(pcm: &[u8]) -> Vec<(i64, &[u8])> {
+    const MS: usize = 32;
+    const STEP: usize = 200 * MS;
+    const LOOK: usize = 20_000 * MS;
+    let noise = |at: usize| pcm[at..at + STEP].as_chunks::<2>().0.iter().map(|b| u64::from(i16::from_le_bytes(*b).unsigned_abs())).sum::<u64>();
+    let (mut out, mut from) = (vec![], 0);
+    while pcm.len() - from > PIECE_MS * MS {
+        let end = from + PIECE_MS * MS;
+        let quiet = (end - LOOK..end).step_by(STEP).min_by_key(|at| noise(*at)).expect("some steps");
+        let cut = quiet + STEP / 2;
+        out.push(((from / MS) as i64, &pcm[from..cut]));
+        from = cut;
+    }
+    out.push(((from / MS) as i64, &pcm[from..]));
+    out
+}
+
 fn script(turns: &[Turn]) -> String {
     turns.iter().map(|t| format!("{}: {}\n", if t.mine { "LEARNER" } else { "PARTNER" }, t.text)).collect()
 }
@@ -62,7 +93,7 @@ fn parts(turns: &[Turn]) -> Vec<&[Turn]> {
 
 impl Ai {
     pub fn new(speech: &str, speech_key: &str, tutor: &str, tutor_key: &str, model: &str) -> Result<Self> {
-        let at = |url: &str, key: &str| (!url.is_empty()).then(|| Endpoint { url: url.trim_end_matches('/').into(), key: key.into() });
+        let at = |url: &str, key: &str| (!url.is_empty()).then(|| Endpoint { url: url.trim_end_matches('/').into(), key: key.trim().into(), router: url.contains("openrouter.ai") });
         let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(5)).timeout(Duration::from_secs(300)).build()?;
         Ok(Ai { http, speech: at(speech, speech_key), tutor: at(tutor, tutor_key), model: model.into() })
     }
@@ -77,34 +108,78 @@ impl Ai {
     /// Exactly what was said, with the time of each word.
     pub async fn transcribe(&self, pcm: &[u8]) -> Result<Vec<Word>> {
         // Nothing louder than a hum: don't ask a model to imagine words.
-        let loud = pcm.as_chunks::<2>().0.iter().any(|b| i16::from_le_bytes(*b).unsigned_abs() > 300);
-        if loud { self.hear(pcm).await } else { Ok(vec![]) }
+        let loud = |pcm: &[u8]| pcm.as_chunks::<2>().0.iter().any(|b| i16::from_le_bytes(*b).unsigned_abs() > 300);
+        let mut asks = vec![];
+        for (at, piece) in pieces(pcm) {
+            if loud(piece) {
+                asks.push(self.hear_from(at, piece));
+            }
+        }
+        let heard: Vec<Vec<Word>> = stream::iter(asks).buffered(AT_ONCE).try_collect().await?;
+        Ok(heard.concat())
+    }
+
+    /// Word times count from the start of the call, not of the piece.
+    async fn hear_from(&self, at: i64, piece: &[u8]) -> Result<Vec<Word>> {
+        let words = self.hear(piece).await?;
+        Ok(words.into_iter().map(|w| Word { start: w.start + at, end: w.end + at, ..w }).collect())
     }
 
     async fn hear(&self, pcm: &[u8]) -> Result<Vec<Word>> {
         #[derive(Deserialize)]
-        struct Out { words: Vec<Said> }
+        struct Out { #[serde(default)] text: String, #[serde(default)] words: Vec<Said> }
         #[derive(Deserialize)]
         struct Said { word: String, start: f64, end: f64 }
         let e = self.speech.as_ref().context("no speech model")?;
-        let file = reqwest::multipart::Part::bytes(wav(pcm)).file_name("voice.wav").mime_str("audio/wav")?;
-        let form = reqwest::multipart::Form::new().part("file", file).text("model", "cohere-transcribe-2.0").text("language", "es")
-            .text("response_format", "verbose_json").text("timestamp_granularities[]", "word");
-        let r = self.http.post(format!("{}/audio/transcriptions", e.url)).bearer_auth(&e.key).multipart(form).send().await?.error_for_status()?;
+        // 503: a speech model on a rented GPU sleeps between calls, and can take minutes to wake.
+        // 429: we're asking too fast.
+        let (sound, began) = (Bytes::from(wav(pcm)), Instant::now());
+        let r = loop {
+            let r = self.ask_speech(e, sound.clone()).await?;
+            if !matches!(r.status().as_u16(), 429 | 503) || began.elapsed() > WAKING {
+                break r.error_for_status()?;
+            }
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        };
         let out: Out = r.json().await.context("speech reply")?;
+        ensure!(!out.words.is_empty() || out.text.trim().is_empty(), "the speech model left out the word times");
         Ok(out.words.into_iter().filter(|w| !w.word.trim().is_empty())
             .map(|w| Word { text: w.word.trim().into(), start: (w.start * 1000.0) as i64, end: (w.end * 1000.0) as i64 }).collect())
+    }
+
+    async fn ask_speech(&self, e: &Endpoint, sound: Bytes) -> Result<reqwest::Response> {
+        let to = self.http.post(format!("{}/audio/transcriptions", e.url)).bearer_auth(&e.key);
+        if e.router {
+            // Its file uploads can't ask for a company that keeps nothing, so send the sound inside the request.
+            return Ok(to.json(&json!({
+                "model": "cohere/transcribe-2", "language": "es", "response_format": "verbose_json", "timestamp_granularities": ["word"],
+                "input_audio": { "data": STANDARD.encode(&sound), "format": "wav" },
+                "provider": { "zdr": true, "data_collection": "deny", "options": { "cohere": { "transcript_mode": "verbatim" } } },
+            })).send().await?);
+        }
+        let len = sound.len() as u64;
+        let file = reqwest::multipart::Part::stream_with_length(sound, len).file_name("voice.wav").mime_str("audio/wav")?;
+        let form = reqwest::multipart::Form::new().part("file", file).text("model", "cohere-transcribe-2.0").text("language", "es")
+            .text("response_format", "verbose_json").text("timestamp_granularities[]", "word");
+        Ok(to.multipart(form).send().await?)
     }
 
     /// Every text field in a schema has a length limit, because a small model sometimes rambles until it's cut off.
     async fn ask<T: DeserializeOwned>(&self, prompt: String, name: &str, schema: Value) -> Result<T> {
         let e = self.tutor.as_ref().context("no tutor model")?;
-        let body = json!({
+        let mut body = json!({
             "model": self.model, "temperature": 0, "max_tokens": 1500,
             "messages": [{ "role": "system", "content": VOICE }, { "role": "user", "content": prompt }],
             "response_format": { "type": "json_schema", "json_schema": { "name": name, "strict": true, "schema": schema } },
-            "chat_template_kwargs": { "enable_thinking": false },
         });
+        // Answer without thinking first. Everyone has their own name for it.
+        if e.router {
+            body["reasoning"] = json!({ "enabled": false });
+            body["provider"] = json!({ "zdr": true, "data_collection": "deny", "require_parameters": true, "sort": "latency" });
+        } else {
+            body["reasoning_effort"] = "none".into();
+            body["chat_template_kwargs"] = json!({ "enable_thinking": false });
+        }
         let r: Value = self.http.post(format!("{}/chat/completions", e.url)).bearer_auth(&e.key).json(&body).send().await?.error_for_status()?.json().await?;
         let text = r["choices"][0]["message"]["content"].as_str().context("empty tutor reply")?;
         // Some hosts wrap JSON in a code fence.
@@ -237,8 +312,51 @@ mod tests {
         assert_eq!(parts(&turns[..1]).len(), 1);
     }
 
+    #[test]
+    fn long_recordings_are_cut_in_a_pause() {
+        let ms = |n: usize| n * 32;
+        let mut pcm: Vec<u8> = std::iter::repeat_n(900i16.to_le_bytes(), ms(300_000) / 2).flatten().collect();
+        pcm[ms(110_000)..ms(110_600)].fill(0);
+        let p = pieces(&pcm);
+        assert!((110_000..110_600).contains(&p[1].0), "cut at {}", p[1].0);
+        assert!(p.iter().all(|(_, x)| x.len() <= ms(PIECE_MS) && x.len() % 2 == 0));
+        assert_eq!(p.iter().map(|(_, x)| x.len()).sum::<usize>(), pcm.len(), "nothing is lost");
+        assert!(p.windows(2).all(|w| w[0].0 + (w[0].1.len() / 32) as i64 == w[1].0), "and nothing overlaps");
+        assert_eq!(pieces(&pcm[..ms(120_000)]).len(), 1);
+        assert_eq!(pieces(&[]).len(), 1);
+    }
+
+    /// Plays short recordings in turn until they need splitting, and checks that no word is lost or out of place.
+    /// Use at least two: the model itself can skip a sentence that is repeated many times in a row.
+    /// `SPEECH_URL=http://127.0.0.1:8001/v1 WAVS="one.wav;two.wav" cargo test -p tong-server long_recording -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore = "needs a running speech model and 16 kHz mono WAVs"]
+    async fn long_recording() {
+        let v = |n| std::env::var(n).unwrap_or_default();
+        let ai = Ai::new(&v("SPEECH_URL"), &v("SPEECH_KEY"), "", "", "").unwrap();
+        let (mut round, mut want) = (vec![], vec![]);
+        for wav in v("WAVS").split(';') {
+            let mut pcm = std::fs::read(wav).unwrap()[44..].to_vec();
+            pcm.extend([0; 32_000]);
+            let at = (round.len() / 32) as i64;
+            want.extend(ai.transcribe(&pcm).await.unwrap().into_iter().map(|w| (w.start + at, w.text)));
+            round.extend(pcm);
+        }
+        let (ms, times) = ((round.len() / 32) as i64, 300_000 * 32 / round.len() + 1);
+        let long = round.repeat(times);
+        let t = Instant::now();
+        let got = ai.transcribe(&long).await.unwrap();
+        let want: Vec<_> = (0..times as i64).flat_map(|i| want.iter().map(move |(at, w)| (at + ms * i, w))).collect();
+        println!("{} s in {} pieces took {:.1} s: {} of {} words", long.len() / 32_000, pieces(&long).len(), t.elapsed().as_secs_f32(), got.len(), want.len());
+        assert_eq!(got.len(), want.len());
+        for (g, (at, w)) in got.iter().zip(want) {
+            assert_eq!(tong_core::text::words(&g.text), tong_core::text::words(w));
+            assert!((g.start - at).abs() < 1000, "{w} is at {} instead of {at}", g.start);
+        }
+    }
+
     /// Judges a real model. Run it before switching to a new one:
-    /// `TUTOR_URL=http://127.0.0.1:8002/v1 cargo test -p tong-server -- --ignored --nocapture`
+    /// `TUTOR_URL=http://127.0.0.1:8002/v1 cargo test -p tong-server tutor_judgement -- --ignored --nocapture`
     #[tokio::test]
     #[ignore = "needs a running tutor model"]
     async fn tutor_judgement() {

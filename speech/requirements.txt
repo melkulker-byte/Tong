@@ -1,11 +1,13 @@
-# Install torch first, for your GPU: pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu126
-torchaudio
-transformers>=5.27
-accelerate
-fastapi
-uvicorn[standard]
-python-multipart
-soundfile
-librosa
-sentencepiece
-protobuf
+# Install torch first, for your GPU: pip install torch==2.14.1 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu126
+# These exact versions are the ones we tested. Newer ones have changed word times before.
+torchaudio==2.11.0
+transformers==5.27.1
+accelerate==1.16.0
+huggingface_hub==2.9.0
+fastapi==0.170.8
+uvicorn[standard]==0.58.0
+python-multipart==0.0.37
+soundfile==0.14.0
+librosa==1.1.0
+sentencepiece==0.2.3
+protobuf==7.37.1

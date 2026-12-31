@@ -20,9 +20,7 @@ For quick web changes, keep that running and use `npm --prefix web run dev`, whi
 
 ## Put it online
 
-A phone only allows the camera on `https://`, so testing on a real phone needs a public address. Copy `.env.example` to `.env`, set `PUBLIC_URL`, and point `LIVEKIT_*` at a LiveKit Cloud project. `SPEECH_URL` and `TUTOR_URL` can point at any hosted copy of the same open models.
-
-Before strangers can use it: limits on how often someone can sign up or create calls, real accounts, age checks and moderation.
+Follow [HOSTING.md](HOSTING.md). Testing by yourself is free, plus $5.80 once if you want recaps. It needs accounts with Render and LiveKit, plus OpenRouter for recaps. A phone only allows the camera on `https://`, so this is also how you test on a real phone.
 
 ## Where things are
 
@@ -39,7 +37,7 @@ Before strangers can use it: limits on how often someone can sign up or create c
 
 ```powershell
 cargo test
-cargo build -p tong-server; node --test tests/api.test.mjs
+cargo build -p tong-server; node --test tests/api.test.mjs tests/limits.test.mjs tests/openrouter.test.mjs
 npm --prefix web run build; npm --prefix web test
 ```
 

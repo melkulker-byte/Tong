@@ -8,6 +8,8 @@ use tong_core::{content, moment::{Moment, Source}, recap::{self, Fix, FixKind, R
 use uuid::Uuid;
 
 const TRIES: i32 = 3;
+/// How long someone can sit alone in a booth with their camera on.
+const ALONE: i64 = 60 * 60_000;
 
 /// Leaves a "working on it" recap for each person, so the app has something to show at once.
 pub async fn queue(tx: &mut PgConnection, call: Uuid) -> Result<()> {
@@ -98,14 +100,19 @@ async fn hear(app: &App, c: &Call) -> anyhow::Result<Option<Vec<Heard>>> {
         return Ok(None);
     }
     let read = async |p| tokio::fs::read(calls::audio_path(app, c.id, p)).await.unwrap_or_default();
-    let (a, b) = (read(host).await, read(guest).await);
-    if a.is_empty() && b.is_empty() {
+    // One at a time: a long recording is big, and small servers and GPUs run out of memory.
+    let mut heard = vec![];
+    let mut silent = true;
+    for p in [host, guest] {
+        let pcm = read(p).await;
+        silent &= pcm.is_empty();
+        heard.push(app.ai.transcribe(&pcm).await.context("transcribing")?);
+    }
+    if silent {
         return Ok(None);
     }
-    // One at a time: on a small GPU, two long calls at once would run out of memory.
-    let a = app.ai.transcribe(&a).await.context("transcribing")?;
-    let b = app.ai.transcribe(&b).await.context("transcribing")?;
-    Ok(Some(vec![listen(&app.ai, c, host, &a, &b).await?, listen(&app.ai, c, guest, &b, &a).await?]))
+    let [a, b] = &heard[..] else { unreachable!("two people") };
+    Ok(Some(vec![listen(&app.ai, c, host, a, b).await?, listen(&app.ai, c, guest, b, a).await?]))
 }
 
 async fn listen(ai: &ai::Ai, c: &Call, player: Uuid, mine: &[Word], theirs: &[Word]) -> anyhow::Result<Heard> {
@@ -159,14 +166,23 @@ async fn write(tx: &mut PgConnection, c: &Call, me: Uuid, status: RecapStatus, h
     Ok(())
 }
 
-/// Ends calls everyone has dropped out of, and invites nobody used.
+/// Ends calls that run too long or that everyone has dropped out of, and invites nobody used.
 pub async fn sweep(app: App) {
     let boot = now();
-    let mut every = tokio::time::interval(Duration::from_secs(30));
+    let mut every = tokio::time::interval(Duration::from_secs(10));
     loop {
         every.tick().await;
+        app.limits.forget_old();
         let open: Vec<(Uuid, Option<i64>, i64)> = sqlx::query_as("SELECT id, started_at, created_at FROM calls WHERE ended_at IS NULL").fetch_all(&app.db).await.unwrap_or_default();
         for (id, started, created) in open {
+            let long = match started {
+                Some(s) => now() - s > app.cfg.longest_call,
+                None => app.hub.here_since(id).is_some_and(|t| now() - t > ALONE),
+            };
+            if long {
+                calls::finish(&app, id).await.ok();
+                continue;
+            }
             let Some(empty) = app.hub.empty_since(id, boot) else { continue };
             let patience = if started.is_some() { 2 * 60_000 } else { 24 * 60 * 60_000 };
             if now() - empty.max(created) > patience {

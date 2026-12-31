@@ -5,7 +5,7 @@
 	import Person from '#lib/Person.svelte';
 	import { api, ApiError } from '#lib/api.ts';
 	import { store, sync } from '#lib/store.svelte.ts';
-	import { clock } from '#lib/time.ts';
+	import { clock, spread } from '#lib/time.ts';
 	import type { Fix } from '#lib/types/Fix.ts';
 	import type { Recap } from '#lib/types/Recap.ts';
 
@@ -14,7 +14,7 @@
 	let picked = $state(0), oops = $state('');
 	const fix = $derived(r?.fixes[picked]);
 	const tag = (f: Fix) => (f.kind === 'stuck' ? 'You asked for help' : 'Small slip');
-	const pos = (f: Fix) => (r ? Math.min(100, Math.max(0, (f.at / Math.max(1, r.length_ms)) * 100)) : 0);
+	const spots = $derived(r ? spread(r.fixes.map((f) => (f.at / Math.max(1, r!.length_ms)) * 100)) : []);
 	const title = $derived(!r ? 'Your talk' : r.fixes.length === 1 ? 'One moment worth another look' : r.fixes.length ? `${['', '', 'Two', 'Three'][r.fixes.length] ?? r.fixes.length} moments worth another look` : r.status === 'working' ? 'Writing your recap' : r.status === 'ready' ? 'Nothing to fix' : 'You made it through');
 
 	onMount(() => {
@@ -53,8 +53,8 @@
 				</div>
 			{/key}
 		</div>
-		<div class="scrub" style:--at={pos(fix)}><i></i>
-			{#each r.fixes as f, i (f.moment_id)}<button style:--x={pos(f)} aria-pressed={i === picked} aria-label="{tag(f)}, at {clock(f.at)}" onclick={() => (picked = i)}></button>{/each}
+		<div class="scrub" style:--at={spots[picked]}><i></i>
+			{#each r.fixes as f, i (f.moment_id)}<button style:--x={spots[i]} aria-pressed={i === picked} aria-label="{tag(f)}, at {clock(f.at)}" onclick={() => (picked = i)}></button>{/each}
 		</div>
 		<div class="side">
 			<div class="list">

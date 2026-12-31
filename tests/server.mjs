@@ -12,15 +12,17 @@ export const say = (line, at) => line.split(' ').map((word, i) => ({ word, start
 
 export async function start(port, db, env = {}) {
   const audioDir = mkdtempSync(join(tmpdir(), 'tong-test-'));
-  // `hear` turns a WAV into words, `tutor` answers a request, `wrong` says what the blind check rejects.
-  const ai = { hear: () => [], tutor: () => ({ fixes: [] }), wrong: /soy de acuerdo/, asked: [], failSpeech: 0 };
+  // `asleep` answers 503 that many times. `hear` turns a WAV into words, `tutor` answers a request, `wrong` says what the blind check rejects.
+  const ai = { hear: () => [], tutor: () => ({ fixes: [] }), wrong: /soy de acuerdo/, asked: [], failSpeech: 0, asleep: 0 };
   const models = createServer((req, res) => {
     const parts = []; req.on('data', d => parts.push(d)).on('end', () => {
       const send = (code, v) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(v)); };
       const reply = v => send(200, { choices: [{ message: { content: JSON.stringify(v) } }] });
       if (req.url.endsWith('/audio/transcriptions')) {
+        if (ai.asleep-- > 0) return send(503, {});
         if (ai.failSpeech-- > 0) return send(500, {});
-        const b = Buffer.concat(parts);
+        let b = Buffer.concat(parts);
+        if (req.headers['content-type'].includes('json')) { const body = JSON.parse(b); ai.asked.push(body); b = Buffer.from(body.input_audio.data, 'base64'); }
         return send(200, { words: ai.hear(b.subarray(b.indexOf('RIFF') + 44)) });
       }
       const body = JSON.parse(Buffer.concat(parts)); ai.asked.push(body);
@@ -33,7 +35,7 @@ export async function start(port, db, env = {}) {
   const url = `http://127.0.0.1:${models.address().port}/v1`;
   const sql = q => execSync(`docker compose exec -T db psql -U tong -d postgres -c "${q}"`, { stdio: 'pipe', cwd: root });
   sql(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`); sql(`CREATE DATABASE ${db}`);
-  const server = spawn(join(root, 'target/debug/tong-server'), { cwd: root, stdio: 'inherit', env: { ...process.env, LISTEN: `127.0.0.1:${port}`, DATABASE_URL: `postgres://tong:tong-local@127.0.0.1:5433/${db}`, SPEECH_URL: url, TUTOR_URL: url, AUDIO_DIR: audioDir, LIVEKIT_URL: 'ws://127.0.0.1:7880', LIVEKIT_API_KEY: 'devkey', LIVEKIT_API_SECRET: 'secret', PUBLIC_URL: '', ...env } });
+  const server = spawn(join(root, 'target/debug/tong-server'), { cwd: root, stdio: 'inherit', env: { ...process.env, LISTEN: `127.0.0.1:${port}`, DATABASE_URL: `postgres://tong:tong-local@127.0.0.1:5433/${db}`, SPEECH_URL: url + (env.ROUTER ?? ''), TUTOR_URL: url + (env.ROUTER ?? ''), OPENROUTER_API_KEY: '', AUDIO_DIR: audioDir, LIVEKIT_URL: 'ws://127.0.0.1:7880', LIVEKIT_API_KEY: 'devkey', LIVEKIT_API_SECRET: 'secret', PUBLIC_URL: '', ...env } });
   const origin = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 80; i++) {
     try { if ((await fetch(origin + '/api/health')).ok) return { ai, origin, audioDir, stop() { server.kill(); models.close(); } }; } catch { await sleep(100); }

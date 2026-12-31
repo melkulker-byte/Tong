@@ -12,6 +12,10 @@ pub fn bad(message: &'static str) -> Error {
     Error::Refused(StatusCode::UNPROCESSABLE_ENTITY, message)
 }
 
+pub fn too_many(message: &'static str) -> Error {
+    Error::Refused(StatusCode::TOO_MANY_REQUESTS, message)
+}
+
 impl<E: Into<anyhow::Error>> From<E> for Error {
     fn from(e: E) -> Self {
         Error::Server(e.into())
