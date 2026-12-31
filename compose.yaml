@@ -1,0 +1,13 @@
+# Local database only. The app itself runs from scripts/dev.ps1.
+services:
+  db:
+    image: postgres:18-alpine
+    ports: ["127.0.0.1:5433:5432"]
+    environment:
+      POSTGRES_USER: tong
+      POSTGRES_PASSWORD: tong-local
+      POSTGRES_DB: tong
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "tong", "-h", "127.0.0.1"], interval: 1s, retries: 60 }
+volumes:
+  db:

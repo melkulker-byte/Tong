@@ -1,0 +1,35 @@
+{
+  "name": "tong-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "wasm": "cargo build -p tong-wasm --target wasm32-unknown-unknown --profile wasm && wasm-bindgen --target web --out-dir src/lib/wasm ../target/wasm32-unknown-unknown/wasm/tong_wasm.wasm",
+    "dev": "vite dev",
+    "build": "vite build",
+    "check": "svelte-kit sync && svelte-check && tsc -p src/service-worker --noEmit",
+    "test": "node --test --test-timeout=120000 tests/call.test.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/host-grotesk": "^6.0.1",
+    "@playwright/test": "^1.66.1",
+    "@sveltejs/adapter-static": "^4.0.3",
+    "@sveltejs/kit": "^3.7.1",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/node": "^26.6.12",
+    "svelte": "^5.64.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "livekit-client": "^2.26.3"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
+  "engines": {
+    "node": ">=22.17"
+  }
+}

@@ -1,0 +1,27 @@
+/* Reset and stand-in video only. Each concept owns its own look. */
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100dvh;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol,figure{margin:0;padding:0}ul,ol{list-style:none}
+button,input{font:inherit;color:inherit}button{white-space:nowrap;border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation}
+[hidden]{display:none!important}
+.ic{width:24px;height:24px;flex:none;display:block}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.person{display:block;width:100%;height:100%}
+.person .sway{transform-origin:400px 600px;animation:sway 7s ease-in-out infinite alternate}
+.person .eyes{transform-origin:400px 262px;animation:blink 5.200s infinite}
+.person .mouth{transform-origin:400px 334px;transform:scaleY(var(--lv,0.140))}
+.person[data-voice=them] .mouth{transform:scaleY(calc(.16 + var(--them,0)*1.100))}
+.person[data-voice=you] .mouth{transform:scaleY(calc(.16 + var(--you,0)*1.100))}
+.person[data-voice=you] .sway{animation-duration:9s}.person[data-voice=you] .eyes{animation-delay:-2s}
+@keyframes sway{from{transform:rotate(-1deg)}to{transform:rotate(1.200deg) translateY(4px)}}
+@keyframes blink{0%,95%,100%{transform:none}97.500%{transform:scaleY(.1)}}
+.camoff .selfcam .person{visibility:hidden}
+.selfcam::after{content:"Camera off";position:absolute;inset:0;display:none;place-items:center;font-size:14px;font-weight:600;color:#fff;background:#24202c}
+.camoff .selfcam::after{display:grid}
+dialog.safety{border:0;padding:0;width:min(380px,calc(100vw - 32px));border-radius:28px;background:#fff;color:#16131d}
+dialog.safety::backdrop{background:rgb(10 8 16/.55)}
+.safety form{display:grid;gap:8px;padding:26px}.safety h2{font-size:24px;line-height:1.15;letter-spacing:-.02em}.safety p{margin:0 0 10px;color:#57525f}
+.safety button{min-height:52px;border-radius:16px;background:#f1eff4;font-weight:650;color:#16131d}.safety button:hover{background:#e6e2ec}.safety .quiet{background:none}
+.safety small{text-align:center;color:#6a6473;font-size:13px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

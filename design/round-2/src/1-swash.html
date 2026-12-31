@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tong: Swash</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="shared.css">
+<style>
+:root{--ink:#17122b;--soft:#625c75;--teal:#00a7a5;--teal-d:#00706f;--violet:#5a2bb0;--pink:#ff3f86;--mist:#f3f2f7;color-scheme:light}
+body{background:#fff;color:var(--ink);font:500 17px/1.45 "Rethink Sans",system-ui,sans-serif}
+h1,h2{letter-spacing:-.045em;line-height:.98;font-weight:750}
+:focus-visible{outline:3px solid var(--violet);outline-offset:3px}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.wrap{width:100%;max-width:1320px;margin:0 auto;padding-inline:max(20px,4vw)}
+
+/* top bar and phone tab bar */
+.bar{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;height:76px}
+.logo{font-size:28px;font-weight:800;letter-spacing:-.07em}
+.streak{display:flex;align-items:center;gap:6px;font-weight:700}.streak .ic{color:var(--pink)}
+.tabs{position:fixed;z-index:20;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:2px;padding:6px;border-radius:99px;background:rgb(255 255 255/.86);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 10px 34px rgb(23 18 43/.18),0 0 0 1px rgb(23 18 43/.06)}
+.tabs button{display:flex;align-items:center;gap:8px;height:48px;padding:0 17px;border-radius:99px;font-weight:650;color:var(--soft);transition:background .2s,color .2s}
+.tabs button[aria-current]{background:var(--ink);color:#fff}.tabs button:not([aria-current]) span{display:none}
+[data-at=talk] .tabs,[data-at=talk] .bar.main{display:none}
+@media(min-width:860px){.tabs{top:14px;bottom:auto;box-shadow:0 0 0 1px rgb(23 18 43/.07)}.tabs button:not([aria-current]) span{display:inline}.tabs button:not([aria-current]) .ic{display:none}.tabs button:not([aria-current]):hover{background:var(--mist)}}
+
+.go{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:64px;padding:0 30px;border-radius:99px;background:var(--ink);color:#fff;font-size:19px;font-weight:700;letter-spacing:-.01em;transition:transform .2s cubic-bezier(.3,1.600,.5,1),background .2s}
+.go:hover{background:var(--violet)}.go:active{transform:scale(.96)}
+
+/* home */
+.hero{position:relative;height:min(620px,calc(100dvh - 210px));min-height:470px;margin-top:-76px;overflow:hidden}
+.hero .wrap{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:26px}
+.hero h1{font-size:clamp(54px,9.500vw,136px)}
+.hero .row{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;margin-top:22px}
+.hero .row p{color:var(--soft)}
+.next{display:grid;gap:0;padding-bottom:120px}
+.item{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 16px;width:100%;padding:22px 0;text-align:left;border-top:1.500px solid #e4e1ec}
+.item,.opt{white-space:normal}.item b{display:block;color:var(--ink);font-size:22px;line-height:1.15;letter-spacing:-.025em;font-weight:700}.item span{color:var(--soft)}
+.item>.ic{width:46px;height:46px;padding:11px;border-radius:50%;background:var(--mist);transition:background .2s,color .2s,transform .2s}.item:hover>.ic{background:var(--teal-d);color:#fff;transform:translateX(4px)}
+.week{padding:22px 0;border-top:1.500px solid #e4e1ec}.week p{display:flex;justify-content:space-between;align-items:baseline}.week b{font-size:22px;letter-spacing:-.025em}
+.days{position:relative;height:120px;margin-top:8px}.days ol{position:absolute;inset:auto 0 0;display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:14px;color:var(--soft)}
+.days canvas{bottom:24px;height:calc(100% - 24px)}
+@media(min-width:860px){.next{grid-template-columns:1fr 1fr 1fr;gap:0 48px;padding-bottom:48px}.item{align-content:start}.hero .wrap{padding-bottom:40px}}
+
+/* practice */
+.solo{min-height:calc(100dvh - 76px);display:grid;grid-template-rows:auto 1fr auto;padding-bottom:104px;max-width:900px}
+.steps{display:flex;gap:6px;margin:4px 0 0}.steps i{flex:1;height:6px;border-radius:9px;background:#e4e1ec}.steps i.on{background:var(--teal)}
+.ask{align-self:center;padding:28px 0}
+.ask .ctx{color:var(--soft);max-width:64ch}
+.ask .theo{margin:22px 0 6px;font-size:clamp(25px,4vw,38px);line-height:1.12;letter-spacing:-.03em;font-weight:650}
+.gap{position:relative;height:clamp(112px,20vw,168px);margin:14px -20px 0;display:grid;place-items:center}
+.gap b{position:relative;z-index:1;padding:0 26px;text-align:center;font-size:clamp(29px,6vw,62px);line-height:1;letter-spacing:-.04em;color:#fff;opacity:0;transition:opacity .35s .25s}.gap.full b{opacity:1}
+.gap em{position:absolute;font-style:normal;color:var(--soft)}.gap.full em{display:none}
+.opts{display:grid;gap:10px}
+.opt{display:flex;align-items:center;justify-content:space-between;min-height:64px;padding:12px 24px;border-radius:24px;background:var(--mist);text-align:left;font-size:19px;font-weight:650;transition:background .2s,transform .15s}.opt:hover{background:#e7e3f1}.opt:active{transform:scale(.98)}
+.opt.no{background:#ffe5ee;color:#a3003f}.opt.yes{background:#d6f4f1;color:#00504f}
+.say{min-height:52px;padding-top:14px;color:var(--soft)}
+.solo .go{width:100%}
+@media(min-width:860px){.solo{padding-bottom:40px}.opts{grid-template-columns:repeat(3,1fr)}}
+
+/* talk */
+.talk{position:relative;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:14px;padding:16px;background:#fff}
+.talk header{display:flex;align-items:center;gap:14px;padding-inline:6px}
+.talk header p{flex:1;font-weight:650;line-height:1.25}.talk header time{font-weight:750;font-variant-numeric:tabular-nums}
+.dots{display:flex;gap:5px}.dots i{width:22px;height:8px;border-radius:9px;background:#dcd8e6;transition:background .4s}.dots i.done{background:var(--teal)}
+.video{position:relative;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.tile{position:relative;overflow:hidden;border-radius:36px;background:#7fb9b4}
+.tile.selfcam{position:absolute;right:14px;bottom:14px;width:29%;aspect-ratio:3/4;border-radius:24px;box-shadow:0 0 0 5px #fff;max-width:200px}
+.name{position:absolute;left:18px;top:16px;padding:6px 14px;border-radius:99px;background:rgb(23 18 43/.72);color:#fff;font-weight:650;font-size:15px}
+.selfcam .name{display:none}
+.voice{position:relative;height:clamp(176px,27dvh,236px);margin:0 -16px;overflow:hidden}.voice canvas{top:auto;height:47%}
+.cap{position:relative;height:56%;display:flex;flex-direction:column;justify-content:center;padding:0 22px;text-align:center;text-wrap:balance}
+.cap b{font-size:clamp(27px,4.200vw,54px);line-height:1.04;letter-spacing:-.04em;font-weight:750}
+.cap span{margin-top:6px;color:#454056;font-weight:600}
+.ctl{display:flex;justify-content:center;align-items:center;gap:10px;padding-bottom:env(safe-area-inset-bottom)}
+.ctl button{display:grid;place-items:center;height:60px;width:60px;border-radius:50%;background:var(--mist);transition:background .2s,transform .2s}.ctl button:hover{background:#e2deed}
+.ctl button[aria-pressed=true]{background:var(--ink);color:#fff}
+.ctl .res{display:flex;gap:10px;width:auto;padding:0 20px;justify-content:center;border-radius:99px;background:var(--violet);color:#fff;font-weight:700;font-size:18px}.ctl .res:hover{background:#481f94}
+.stuck .res{animation:nudge 1.200s ease-in-out infinite}@keyframes nudge{50%{transform:scale(1.070);box-shadow:0 0 0 9px rgb(90 43 176/.18)}}
+.ctl .end{background:#ffe0ea;color:#b10046}.ctl .end:hover{background:#ffc9db}
+.hint{position:absolute;z-index:6;left:16px;right:16px;bottom:92px;margin:auto;max-width:620px;padding:24px;border-radius:32px;background:var(--violet);color:#fff;box-shadow:0 10px 26px rgb(40 14 90/.22);animation:up .35s cubic-bezier(.2,1.300,.4,1)}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.helping .cap{visibility:hidden}.hint p{opacity:.85;font-weight:600}.hint b{display:block;margin:4px 0 18px;font-size:clamp(28px,4vw,42px);line-height:1.05;letter-spacing:-.035em}
+.hint div{display:flex;flex-wrap:wrap;gap:10px}.hint button{flex:1;min-height:54px;padding:0 20px;border-radius:99px;background:#fff;color:var(--violet);font-weight:700;white-space:nowrap}.hint button+button{background:rgb(255 255 255/.18);color:#fff}
+.find{position:fixed;inset:0;z-index:30;display:none;place-content:center;justify-items:center;gap:8px;background:#fff;text-align:center}.matching .find{display:grid}.find h2{font-size:clamp(44px,8vw,92px)}.find p{color:var(--soft)}
+.find i{width:min(520px,80vw);height:64px;margin-bottom:26px;position:relative}
+@media(min-width:860px){.talk{padding:20px 24px;gap:16px}.video{grid-template-columns:1.700fr 1fr}.tile.selfcam{position:relative;inset:auto;width:auto;max-width:none;aspect-ratio:auto;border-radius:36px;box-shadow:none}.selfcam .name{display:block}.voice{margin:0 -24px}}
+
+/* recap */
+.recap{padding-bottom:124px}
+.recap h1{text-wrap:balance;font-size:clamp(44px,6.200vw,86px);margin-top:14px}.recap .sum{margin-top:14px;color:var(--soft);font-size:19px}
+.line{position:relative;height:clamp(200px,29vw,330px);margin-top:8px;overflow:hidden}.line canvas{height:calc(100% - 62px)}
+.pin{position:absolute;bottom:6px;z-index:2;display:grid;place-items:center;width:48px;height:48px;margin-left:-24px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--ink);font-weight:750;font-size:19px;font-variant-numeric:tabular-nums;transition:background .2s,color .2s,transform .3s cubic-bezier(.3,1.700,.5,1)}
+.pin::before{content:"";position:absolute;bottom:calc(100% + 3px);width:3px;height:clamp(70px,12vw,130px);background:var(--ink);opacity:0;transition:opacity .2s}.pin[aria-pressed=true]{background:var(--ink);color:#fff}.pin[aria-pressed=true]::before{opacity:1}
+.fix{display:grid;gap:22px;align-items:end}
+.fix .tag{font-weight:700;color:#b10046}.fix .said{margin-top:4px;font-size:20px;color:var(--soft)}.fix .said.x{text-decoration:line-through;text-decoration-color:var(--pink);text-decoration-thickness:3px}
+.fix .better{margin:8px 0 10px;font-size:clamp(34px,5.500vw,72px);line-height:1;letter-spacing:-.045em;font-weight:750;text-wrap:balance}
+.fix .acts{display:grid;gap:10px}.go.alt{background:var(--mist);color:var(--ink)}.go.alt:hover{background:#e2deed}
+@media(min-width:860px){.fix{grid-template-columns:1fr 300px;gap:60px}.recap{padding-bottom:40px}}
+</style>
+</head>
+<body>
+<nav class="tabs" aria-label="Main"><button data-go="home" data-ic="home" aria-label="Home"><span>Home</span></button><button data-go="solo" data-ic="practice" aria-label="Practice"><span>Practice</span></button><button data-go="recap" data-ic="talks" aria-label="Last talk"><span>Last talk</span></button></nav>
+<div class="bar main wrap"><span class="logo">tong</span><span class="streak"><i data-ic="flame"></i>6 days</span></div>
+
+<main>
+<section data-screen="home">
+  <div class="hero"><canvas id="heroC"></canvas><div class="wrap"><h1>Ready to talk?</h1><div class="row"><button class="go" data-go="talk" data-match data-ic="cam">Start a video call</button><p>Spanish, ten minutes, someone at your level</p></div></div></div>
+  <div class="next wrap">
+    <button class="item" data-go="solo"><span><b>Try that moment again</b>You froze saying where to sit. Two minutes.</span><i class="ic" data-ic="arrow"></i></button>
+    <button class="item" data-go="recap"><span><b>Your talk with Theo</b>Three things to fix from yesterday.</span><i class="ic" data-ic="arrow"></i></button>
+    <div class="week"><p><b>34 minutes spoken</b><span style="color:var(--soft)">this week</span></p><div class="days"><canvas id="weekC"></canvas><ol><li>M</li><li>T</li><li>W</li><li>T</li><li>F</li><li>S</li><li>S</li></ol></div></div>
+  </div>
+</section>
+
+<section data-screen="solo" hidden><div class="solo wrap">
+  <div class="steps" role="img" aria-label="Step 2 of 4"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+  <div class="ask"><p class="ctx">You’re planning Friday dinner with Theo. You’d rather sit outside.</p><p class="theo" lang="es">¿Comemos adentro o afuera?</p>
+    <div class="gap" id="gap"><canvas id="gapC"></canvas><em>Your reply goes here</em><b lang="es">Prefiero sentarme afuera.</b></div></div>
+  <div><div class="opts" id="opts" lang="es"><button class="opt" data-why="That says “I am outside”, not which one you’d like.">Soy afuera.</button><button class="opt" data-ok>Prefiero sentarme afuera.</button><button class="opt" data-why="Close, but that says “I’d rather sit inside”.">Prefiero sentarme adentro.</button></div>
+    <p class="say" id="say" aria-live="polite">Pick what you’d say this time.</p><button class="go" id="again" data-go="talk" data-match hidden>Use it in a real call</button></div>
+</div></section>
+
+<section data-screen="talk" hidden><div class="talk">
+  <header><p>Agree on a day, a seat and a time</p><span class="dots" role="img" aria-label="Mission progress"><i data-goal="1"></i><i data-goal="2"></i><i data-goal="3"></i></span><time data-clock>4:12</time></header>
+  <div class="video"><div class="tile" data-person="theo"><span class="name">Theo</span></div><div class="tile selfcam" data-person="you"><span class="name">You</span></div></div>
+  <div class="voice"><canvas id="voiceC"></canvas><div class="cap"><b data-cap-es lang="es"></b><span data-cap-en></span></div></div>
+  <div class="ctl"><button data-mute data-ic="mic" aria-label="Mute" aria-pressed="false"></button><button data-cam data-ic="cam" aria-label="Turn camera off" aria-pressed="false"></button><button class="res" data-rescue data-ic="help">Help me</button><button data-more data-ic="more" aria-label="Report or block"></button><button class="end" data-go="recap" data-ic="leave" aria-label="Leave call"></button></div>
+  <div class="hint" data-help hidden aria-live="polite"><p data-help-kind></p><b data-help-text></b><div><button data-help-more></button><button data-help-done>I’ve got it</button></div></div>
+</div><div class="find" role="status"><i><canvas id="findC"></canvas></i><h2>Finding someone</h2><p>Spanish, about your level</p></div></section>
+
+<section data-screen="recap" hidden><div class="recap">
+  <div class="wrap"><h1>You spoke for three and a half minutes</h1><p class="sum">With Theo, 7 minutes 40. <span style="color:var(--teal-d);font-weight:700">Theo is teal</span>, <span style="color:var(--violet);font-weight:700">you’re violet</span>.</p></div>
+  <div class="line"><canvas id="lineC"></canvas><div id="pins"></div></div>
+  <div class="fix wrap"><div aria-live="polite"><p class="tag" id="fTag"></p><p class="said" id="fSaid"></p><p class="better" id="fBetter" lang="es"></p><p id="fWhy"></p></div><div class="acts"><button class="go" data-go="solo">Practice this</button><button class="go alt" id="friend">Talk to Theo again</button></div></div>
+</div></section>
+</main>
+
+<script src="shared.js"></script>
+<script>
+{ const { $, $$, S, FIXES, calm } = Tong, TEAL = [0, 167, 165], VIOLET = [90, 43, 176], PINK = [255, 63, 134];
+const rnd = s => () => ((s = Math.imul(s ^ s >>> 15, 1 | s), s ^= s + Math.imul(s ^ s >>> 7, 61 | s), (s ^ s >>> 14) >>> 0) / 4294967296, ((s ^ s >>> 14) >>> 0) / 4294967296);
+const fit = c => { const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); const w = Math.round(r.width * d), h = Math.round(r.height * d); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, r.width, r.height); return [x, r.width, r.height]; };
+// smooth curve through control points
+const curve = (p, n = 26) => { const o = []; for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], d = p[i + 2] || c; for (let k = 0; k < n; k++) { const t = k / n, q = j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3); o.push([q(0), q(1)]); } } o.push(p.at(-1)); return o; };
+// dry-brush stroke: many bristles that start, stop and skip at slightly different places
+function brush(x, pts, w, rgb, { upto = 1, seed = 7, dry = .5, n } = {}) {
+  const r = rnd(seed), L = pts.length - 1; if (L < 2) return; n = n || Math.max(14, Math.round(w / 1.7));
+  const nor = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(L, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1; return [-dy / m, dx / m]; });
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  for (let b = 0; b < n; b++) {
+    const f = b / (n - 1) - .5, edge = Math.abs(f) * 2, off = f * w + (r() - .5) * 2, s0 = r() * .035 * (1 + edge), s1 = 1 - r() ** 2 * .2 * dry * (1 + edge), lite = (r() - .45) * 34;
+    const g0 = r() < .42 * dry ? .5 + r() * .4 : 2, g1 = g0 + .03 + r() * .1;
+    x.strokeStyle = `rgb(${rgb.map(v => Math.max(0, Math.min(255, v + lite))).join()})`; x.lineWidth = w / n * (1.5 + r() * .9);
+    x.beginPath(); let pen = false;
+    for (let i = 0; i <= L; i++) { const u = i / L; if (u < s0 || u > s1 || u > upto || (u > g0 && u < g1)) { pen = false; continue; }
+      const pr = Math.min(1, .55 + u * 9) , X = pts[i][0] + nor[i][0] * off * pr, Y = pts[i][1] + nor[i][1] * off * pr; pen ? x.lineTo(X, Y) : x.moveTo(X, Y); pen = true; }
+    x.stroke();
+  }
+}
+const ease = t => 1 - (1 - t) ** 3;
+const play = (ms, draw) => { if (calm.matches) return draw(1); const t0 = performance.now(); const f = n => { const t = Math.min(1, (n - t0) / ms); draw(t); if (t < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+
+const hero = p => { const [x, w, h] = fit($('#heroC')), m = w < 700, s = m ? w * .27 : Math.min(h * .33, w * .15);
+  const T = m ? [[-60, h * .42], [w * .3, h * .3], [w * .72, h * .2], [w * .82, h * .33], [w * .5, h * .46], [w * .72, h * .52], [w + 80, h * .36]] : [[-80, h * .5], [w * .2, h * .36], [w * .48, h * .22], [w * .6, h * .36], [w * .47, h * .54], [w * .66, h * .56], [w * .86, h * .34], [w + 100, h * .16]];
+  brush(x, curve(T), s, TEAL, { upto: ease(Math.min(1, p * 1.5)), seed: 11, dry: .8 });
+  const z = m ? [[.02, .5], [.2, .2], [.3, .47], [.47, .17], [.56, .43], [.75, .13], [.83, .39], [1.06, .15]] : [[.2, .56], [.33, .15], [.4, .55], [.53, .13], [.6, .52], [.73, .1], [.79, .48], [.92, .13], [1.04, .3]];
+  brush(x, curve(z.map(q => [q[0] * w, q[1] * h]), 22), s * .2, VIOLET, { upto: ease(Math.max(0, p * 1.5 - .5)), seed: 5, dry: .6 }); };
+const week = p => { const [x, w, h] = fit($('#weekC')); [6, 0, 9, 4, 10, 5, 0].forEach((v, i) => { const cx = (i + .5) * w / 7; if (!v) { x.fillStyle = '#cfcada'; x.beginPath(); x.arc(cx, h - 9, 4, 0, 7); x.fill(); return; } const top = h - 8 - (h - 20) * v / 10 * ease(p); brush(x, curve([[cx - 3, h - 5], [cx + 3, (h + top) / 2], [cx - 1, top]], 10), Math.min(28, w / 12), i === 4 ? VIOLET : TEAL, { seed: i + 3, dry: .5 }); }); };
+
+const gap = (p, c = VIOLET) => { const [x, w, h] = fit($('#gapC')); if (p < 0) { x.strokeStyle = '#bcb5cc'; x.lineWidth = 3; x.lineCap = 'round'; x.setLineDash([1, 12]); x.beginPath(); x.moveTo(20, h * .8); x.lineTo(w - 20, h * .8); x.stroke(); x.setLineDash([]); return; }
+  brush(x, curve([[-20, h * .58], [w * .3, h * .44], [w * .65, h * .55], [w + 20, h * .42]], 40), h * .72, c, { upto: ease(p), seed: 21, dry: .35 }); };
+const say = $('#say'), box = $('#gap'); let solved = false;
+const resetSolo = () => { solved = false; box.classList.remove('full'); $('#again').hidden = true; $('#opts').hidden = false; $$('.opt').forEach(o => o.classList.remove('no', 'yes')); say.textContent = 'Pick what you’d say this time.'; gap(-1); };
+$('#opts').onclick = e => { const o = e.target.closest('.opt'); if (!o || solved) return; if (!('ok' in o.dataset)) { o.classList.add('no'); say.textContent = o.dataset.why; return; }
+  solved = true; box.classList.add('full'); $('#opts').hidden = true; $('#again').hidden = false; $('#again').focus({ preventScroll: true }); say.textContent = 'That’s it. We’ll bring this back in three days.'; play(700, gap); };
+
+// live voices: the last few seconds of both people as two brush strokes
+const N = 120, hist = Array.from({ length: N }, () => [0, 0]); let acc = 0;
+Tong.onTick((now, s, dt) => { acc += dt; while (acc > .045) { acc -= .045; hist.shift(); hist.push([s.them, s.you]); }
+  const [x, w, h] = fit($('#voiceC')), shift = acc / .045;
+  [[1, VIOLET, 3], [0, TEAL, 9]].forEach(([k, c, sd]) => { const r = rnd(sd), n = 30; x.lineCap = 'round';
+    for (let b = 0; b < n; b++) { const f = b / (n - 1) - .5, l = (r() - .45) * 34, cut = r() * 9; x.strokeStyle = `rgb(${c.map(v => Math.max(0, Math.min(255, v + l))).join()})`; x.lineWidth = Math.max(1.4, h * .4 / n * 1.7); x.beginPath();
+      for (let i = 0; i < N - cut; i++) { const v = hist[i][k] * .5 + (hist[i - 1] || hist[i])[k] * .25 + (hist[i + 1] || hist[i])[k] * .25, X = (i - shift) / (N - 1) * (w + 24) - 6, Y = h * (k ? .6 : .42) + Math.sin(i * .16 + k * 2 + now / 2600) * h * .07 + Math.sin(i * .42 + k) * v * h * .1 + f * (7 + v * h * .62); i ? x.lineTo(X, Y) : x.moveTo(X, Y); }
+      x.stroke(); } }); });
+let finding = 0; const find = n => { if (!document.body.classList.contains('matching')) { finding = 0; return; } const [x, w, h] = fit($('#findC')), t = calm.matches ? 1 : (n / 1100) % 1; brush(x, curve([[8, h * .6], [w * .25, h * .3], [w * .5, h * .7], [w * .75, h * .3], [w - 12, h * .55]]), 24, TEAL, { upto: ease(t), seed: 4 }); requestAnimationFrame(find); };
+
+// the whole call, with the gaps where it went quiet
+const line = p => { const [x, w, h] = fit($('#lineC')), r = rnd(40); let at = 1, k = 0;
+  while (at < 99) { let len = (w < 700 ? 8 : 5) + r() * 7; const q = FIXES.find(f => f.quiet).pos, room = w < 700 ? 7 : 4; if (at < q + room && at + len > q - room) { if (at > q - room - 4) { at = q + room; k = 1; continue; } len = q - room - at; } const end = at + len; if (at / 100 < p) { const y = h * (.5 + (k ? .13 : -.13)), L = w * len / 100, a = (r() - .5) * Math.min(L * .16, h * .1); brush(x, curve([[w * at / 100 - 4, y + a], [w * at / 100 + L * .5, y - a], [w * at / 100 + L + 6, y + a * .4]], 26), Math.min(L * .62, h * (.22 + r() * .24)), k ? VIOLET : TEAL, { seed: 50 + at | 0, dry: .7 }); } at = end + .2; k ^= 1; } };
+$('#pins').innerHTML = FIXES.map((f, i) => `<button class="pin" style="left:${f.pos}%" data-i="${i}" aria-label="${f.tag}, at ${f.at}">${i + 1}</button>`).join('');
+const pick = i => { const f = FIXES[i]; $$('.pin').forEach((b, k) => b.setAttribute('aria-pressed', k === i)); $('#fTag').textContent = `${f.tag}, ${f.at}`; $('#fSaid').textContent = f.said; $('#fSaid').lang = f.quiet ? 'en' : 'es'; $('#fSaid').classList.toggle('x', !f.quiet); $('#fBetter').textContent = f.better; $('#fWhy').textContent = `“${f.en}” ${f.why}`; };
+$('#pins').onclick = e => { const b = e.target.closest('.pin'); if (b) pick(+b.dataset.i); };
+$('#friend').onclick = e => { e.target.textContent = 'We’ll tell you if Theo says yes'; };
+
+const paint = (n, quick) => { if (n === 'home') { quick ? (hero(1), week(1)) : (play(1300, hero), play(900, week)); } if (n === 'solo') quick ? (solved ? gap(1) : gap(-1)) : resetSolo(); if (n === 'recap') quick ? line(1) : play(1100, line); if (n === 'talk') { hist.forEach(v => v.fill(0)); requestAnimationFrame(find); } };
+Tong.onScreen(n => paint(n)); let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => S.screen !== 'talk' && paint(S.screen, true), 60); });
+pick(1); Tong.start(); }
+</script>
+</body>
+</html>
