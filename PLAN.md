@@ -32,6 +32,12 @@ Background and open ideas live in [IDEAS.md](IDEAS.md).
 - **Rescue button:** a hint first, then a starter phrase, then the full sentence. Every rescue becomes a Weak Spot.
 - **Recap:** three private fixes per player, which feed the next lesson.
 
+## Mentor
+
+[Mentor](IDEAS.md#mentor) is a proposed paid AI coach available across Tong. It combines what you're looking at with your goals, saved Moments and progress across modes. Ask for an explanation anywhere, or let Mentor suggest a short practice session when it spots a recurring problem.
+
+Test a free preview after a Talk recap. A subscription could cover ongoing personal coaching while everyone keeps basic rescues and recaps. Mentor stays silent during Ranked and waits until a rated puzzle or duel is over to coach you.
+
 ## Solo
 
 Duolingo teaches a course. Tong prepares you for a real person and learns from what happened.
@@ -102,4 +108,4 @@ New users start with a placement check and a short starter path.
 - Which language launches first?
 - Should ranked move ahead of step 3? It is central to IDEAS.md, but it needs more players and a judge people trust.
 - What makes a win fair when the audio or transcript is uncertain?
-- What is free, and what is paid?
+- Which kinds of help would make Mentor worth subscribing to, and how much should the free preview include?

@@ -129,6 +129,24 @@ The most interesting squad challenge might be getting a quieter teammate into th
 
 Home worked best when it answered one question quickly. *What's worth doing right now?* A turn is due, a lesson is half finished, or you're ready to battle. The ladder belonged close to Battle. Save the dense detail for the replay and profile, where someone has actually asked for it.
 
+## Mentor
+
+**Mentor is your personal AI coach, available anywhere in Tong.** Ask a question on the screen you're looking at and pick up the conversation somewhere else. Mentor knows what you're trying to learn, what you've already tried and which phrases finally came out without a hint.
+
+Imagine opening a missed Speaking Puzzle and asking, *“Why do I keep getting these wrong?”*
+
+> You used *antes* correctly. The tricky part was suggesting a new time. That happened in yesterday's Talk, too. You told your friend you couldn't make it, then waited for them to suggest an alternative.
+>
+> You've got a call in five minutes. Want to try two quick replies before you join?
+
+Tap yes and Mentor builds a warm-up from those two [Moments](STACK.md#the-core-idea-to-build-around-the-moment). After the call, it can point out that you suggested meeting at seven without a hint. That small victory might be invisible in your score.
+
+Mentor can draw on your goals, Talk recaps, Solo answers, Weak Spots, puzzle attempts, duel history and Ranked results. Ask it to explain a correction in place, find an earlier example or turn a pattern into practice. You choose when it offers suggestions, see what it remembers and tell it what to forget.
+
+**What would someone pay for?** One subscription could give you a coach who follows your progress across every mode and plans the next session around you. Keep the basic Talk rescue and recap available to everyone. Try a free Mentor preview after a recap so a learner can see what connects two sessions before deciding to subscribe.
+
+Mentor uses your own learning history and respects recording consent. Other players' private feedback stays private. For rated puzzles, duels and Ranked matches, Mentor can help you prepare and review afterward. It stays silent while the result is still in play.
+
 ## Trust and access
 
 - **Make it safe to sound uncertain.** Give people a clear way to leave, block or report. The original approach combined post-match checks for harassment, warnings, escalating restrictions and human review of mistakes. How do we protect players during a match and in exchanges that never get transcribed?
