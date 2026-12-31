@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tong concept 1: Booth Nine</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;overflow-x:hidden;line-height:1.45}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+button,input{font:inherit;color:inherit;letter-spacing:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;text-align:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:default}
+svg{display:block}
+[hidden]{display:none!important}
+[data-title]:focus{outline:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.proto{position:relative;z-index:20;display:flex;align-items:center;gap:4px;min-height:44px;padding:0 10px;background:var(--bar);color:var(--bar-ink);font:600 14px/1 "Segoe UI",system-ui,sans-serif}
+.proto a,.proto button{display:grid;place-items:center;min-height:44px;padding:0 11px;color:inherit;text-decoration:none;white-space:nowrap;border-bottom:3px solid transparent;border-top:3px solid transparent}
+.proto a{padding-left:4px}
+.proto [aria-current=page]{border-bottom-color:currentColor}
+.proto :focus-visible{outline-offset:-4px;outline-color:currentColor}
+.proto b{margin-right:auto;font-weight:600}
+@media(max-width:699px){.proto{justify-content:space-between}.proto b{display:none}}
+.phone{width:100%;margin:0 auto}
+@media(min-width:700px){.phone{width:400px}}
+[data-video=on] .novid,[data-video=off] .cam{display:none}
+.eyes{animation:blink 5.2s infinite;transform-box:fill-box;transform-origin:center}
+.mouth{transform-box:fill-box;transform-origin:center}
+[data-who=you] .eyes{animation-delay:-2.1s}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
+@keyframes yap{from{transform:scaleY(.45)}to{transform:scaleY(1.25)}}
+[data-speaker=noor] [data-who=noor] .mouth,[data-speaker=you] [data-who=you] .mouth{animation:yap .19s ease-in-out infinite alternate}
+.wave{display:flex;align-items:center;justify-content:center;gap:6px;height:72px}
+.wave i{width:8px;height:12%;border-radius:4px;background:currentColor;transition:height .2s}
+[data-speaker=noor] [data-who=noor] .wave i,[data-speaker=you] [data-who=you] .wave i{animation:wave .5s ease-in-out infinite alternate}
+.wave i:nth-child(2n){animation-delay:-.2s!important;animation-duration:.38s!important}.wave i:nth-child(3n){animation-delay:-.35s!important;animation-duration:.62s!important}
+@keyframes wave{from{height:14%}to{height:95%}}
+@keyframes spin{to{transform:rotate(1turn)}}
+.seg{height:1em;width:auto;overflow:visible}.seg .off{opacity:.13}
+dialog{border:0;max-width:min(360px,calc(100vw - 32px));padding:24px}
+dialog::backdrop{background:rgb(10 5 20/.6)}
+dialog h2{margin-bottom:8px}dialog p{margin-bottom:14px}
+dialog button{display:block;width:100%;min-height:48px;padding:10px 16px;margin-top:10px;text-align:center;font-weight:700}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}[data-speaker=noor] [data-who=noor] .wave i,[data-speaker=you] [data-who=you] .wave i{height:60%}}
+:root{--cherry:#bd1431;--wine:#6d0a1f;--mint:#c3ebdf;--mint2:#92d3c1;--butter:#ffdf85;--pink:#ff5c9a;--teal:#0b6468;--ink:#2b0f1a;--paper:#fffaec;--focus:#2b0f1a;--bar:#2b0f1a;--bar-ink:#ffdf85;
+--chrome:linear-gradient(180deg,#fdfdfd 0,#c9d0d6 22%,#8e99a3 48%,#eef1f3 54%,#b4bec6 78%,#7c8792 100%);
+--slab:Rockwell,"Roboto Slab",Rokkitt,"Bookman Old Style",Georgia,serif;--read:"Franklin Gothic Book","Libre Franklin","Segoe UI",system-ui,sans-serif}
+body{color:var(--ink);font:400 17px/1.45 var(--read);background:repeating-linear-gradient(90deg,#7d0c25 0,#ad1733 14px,#c92746 30px,#ad1733 46px,#7d0c25 60px) fixed}
+h1,h2,.slab{font-family:var(--slab);font-weight:700;line-height:1.12;letter-spacing:-.01em}
+/* cabinet */
+.cab{position:relative;background:var(--mint);box-shadow:inset 0 0 0 9px #dfe4e8,inset 0 0 0 11px #6f7a84,inset 0 0 0 18px var(--pink),inset 0 0 0 20px #8a2350,inset 0 0 0 27px var(--butter),inset 0 0 0 29px #a07a1c,0 18px 40px rgb(40 0 10/.5)}
+.phone .cab{min-height:calc(100vh - 44px);padding:44px 42px 40px}
+.home .cab{border-radius:190px 190px 0 0;padding-top:52px;text-align:center}
+.solo .cab{border-radius:34px 34px 0 0;padding-top:46px}
+@media(min-width:700px){.phone{padding:28px 0}.phone .cab{min-height:760px;border-bottom-left-radius:26px;border-bottom-right-radius:26px}}
+.mark{width:138px;margin:0 auto 12px}
+.home h1{font-size:31px}
+.start{position:relative;display:grid;place-items:center;width:172px;height:172px;margin:14px auto 14px;border-radius:50%;background:conic-gradient(#fff,#8e99a3,#fff,#8e99a3,#fff,#8e99a3,#fff);box-shadow:0 5px 0 #6f7a84,0 12px 18px rgb(43 15 26/.35)}
+.start span{display:grid;place-items:center;align-content:center;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle at 50% 28%,#dd2f4e,#b3112d 62%,#8e0c23);color:#fff;font:700 25px/1.05 var(--slab);text-align:center;box-shadow:inset 0 4px 5px rgb(255 255 255/.45),inset 0 -7px 10px rgb(60 0 15/.5),0 5px 0 #57081a;transition:transform .09s,box-shadow .09s}
+.start:active span{transform:translateY(5px);box-shadow:inset 0 5px 10px rgb(60 0 15/.7),0 0 0 #57081a}
+.wait{max-width:27ch;margin:0 auto 20px}
+/* title strips */
+.strips{display:grid;gap:12px}
+.pick{display:grid;grid-template-columns:1fr 50px;gap:8px;width:100%;align-items:stretch;text-align:left}
+.strip{display:grid;grid-template-rows:auto auto auto;background:var(--paper);border-radius:5px;box-shadow:0 2px 0 rgb(43 15 26/.3);overflow:hidden}
+.strip b{padding:8px 12px 5px;font:700 18px/1.15 var(--slab)}
+.strip i{height:5px;background:var(--cherry)}
+.strip small{padding:5px 12px 8px;font-size:15px;line-height:1.3}
+.key{display:grid;place-items:center;border-radius:9px;background:linear-gradient(#fff,#e9e2cf);font:700 19px/1 var(--slab);box-shadow:0 5px 0 #a99f86,0 7px 8px rgb(43 15 26/.35);transition:transform .08s,box-shadow .08s;margin-bottom:5px}
+.pick:active .key,.pick[aria-pressed=true] .key{transform:translateY(5px);box-shadow:0 0 0 #a99f86,inset 0 3px 6px rgb(43 15 26/.3)}
+.bulbs{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:22px 0 8px;font-size:14px}
+.bulbs li{display:grid;justify-items:center;gap:4px}
+.bulbs li::before{content:"";width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#fff,#ffd45c 45%,#e58e00);box-shadow:0 0 0 3px #7c8792,0 0 14px 4px #ffd45c}
+.bulbs li.no::before{background:radial-gradient(circle at 40% 30%,#dfe9e6,#7f9d95);box-shadow:0 0 0 3px #7c8792}
+.streak{font:700 17px/1.3 var(--slab)}
+/* solo */
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.x{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--chrome);box-shadow:0 3px 0 #6f7a84}.x:active{transform:translateY(3px);box-shadow:none}
+.lamp{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.lamp::before{content:"";width:13px;height:13px;border-radius:50%;background:#7f9d95;box-shadow:0 0 0 2px #56646d}
+.solo h1{font-size:28px;margin-bottom:74px}
+.deck1{position:relative}
+.disc{position:absolute;left:50%;top:-66px;width:170px;margin-left:-85px;transition:transform .4s}
+.disc svg{animation:spin 9s linear infinite;animation-play-state:paused}
+[data-verdict=right] .disc{transform:translateY(-10px)}[data-verdict=right] .disc svg{animation-play-state:running;animation-duration:1.6s}
+.card{position:relative;background:var(--paper);border-radius:8px;padding:16px;box-shadow:0 3px 0 rgb(43 15 26/.3);margin-bottom:16px}
+.card .say{font:700 20px/1.3 var(--slab);margin:4px 0 10px}
+.card .do{padding-top:10px;border-top:5px solid var(--cherry)}
+.choices{display:grid;gap:11px}
+.choices .strip b{font-size:17px;padding:12px}.choices .strip{grid-template-rows:5px 1fr;align-content:center}
+.choices .strip i{background:var(--mint2)}
+.pick[data-verdict=right] .strip i{background:#1d8a4c}.pick[data-verdict=right] .key{background:#a9eec2}
+.pick[data-verdict=wrong] .strip i,.pick[data-verdict=close] .strip i{background:#d98200}.pick[data-verdict=wrong] .key,.pick[data-verdict=close] .key{background:#ffd48a}
+.slip{margin:16px 0 0;padding:14px 16px;background:#fff;border-left:9px solid #d98200;border-radius:3px;animation:feed .3s ease-out}
+.slip[data-verdict=right]{border-color:#1d8a4c}
+@keyframes feed{from{transform:translateY(-14px);opacity:.3}}
+.bigkey{display:block;width:100%;min-height:58px;margin-top:16px;padding:12px 18px;border-radius:12px;background:linear-gradient(#d32a49,#b01230);color:#fff;text-align:center;font:700 20px/1.1 var(--slab);box-shadow:0 6px 0 #57081a,inset 0 2px 1px rgb(255 255 255/.4);transition:transform .08s,box-shadow .08s}
+.bigkey:active{transform:translateY(6px);box-shadow:0 0 0 #57081a}
+.gap{font:700 20px/1.6 var(--slab)}.gap input{width:6.2em;padding:4px 8px;border:0;border-bottom:4px solid var(--cherry);background:#fff;border-radius:4px 4px 0 0}
+/* wide cabinets */
+.wide{max-width:1240px;margin:0 auto;padding:28px 20px}
+.wide .cab{border-radius:46px;padding:48px 52px 46px}
+.talkgrid{display:grid;grid-template-columns:1fr 236px 1fr;gap:20px;align-items:stretch}
+.win{position:relative;overflow:hidden;min-height:320px;border-radius:150px 150px 14px 14px;background:var(--teal);box-shadow:0 0 0 7px #dfe4e8,0 0 0 9px #6f7a84;margin:9px}
+.win svg.cam{position:absolute;inset:0;width:100%;height:100%}
+.novid{position:absolute;inset:0;display:grid;place-content:center;gap:10px;color:var(--butter);text-align:center;background:radial-gradient(circle,#063f43 2.4px,transparent 2.8px) 0 0/13px 13px var(--teal)}
+.tag{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:5px 16px;border-radius:4px;background:var(--paper);font:700 17px/1.2 var(--slab);white-space:nowrap;border-bottom:4px solid #9aa5ae}
+[data-speaker=noor] [data-who=noor] .tag,[data-speaker=you] [data-who=you] .tag{border-color:var(--pink)}
+[data-speaker=noor] [data-who=noor].win,[data-speaker=you] [data-who=you].win{box-shadow:0 0 0 7px var(--pink),0 0 0 9px #8a2350,0 0 26px 8px rgb(255 92 154/.75)}
+.mid{display:grid;align-content:space-between;justify-items:center;text-align:center;gap:12px}
+.clock{padding:11px 16px;border-radius:9px;background:#2a0710;color:#ff9a5c;font-size:38px;line-height:0;box-shadow:inset 0 3px 8px #000,0 0 0 4px #c9d0d6}
+.wheel{width:178px}
+.wheel .spin{transform-origin:100px 100px;animation:spin 7s linear infinite}
+[data-speaker=wheel] .wheel{filter:drop-shadow(0 0 12px var(--pink))}[data-speaker=wheel] .wheel .mouth{animation:yap .19s infinite alternate}
+.wsay{background:var(--paper);border-radius:6px;padding:10px 12px;min-height:78px;border-top:5px solid var(--cherry);width:100%;font-size:16px}
+.mission{display:grid;grid-template-columns:auto 1fr auto;gap:4px 26px;align-items:center;margin-bottom:12px}
+.mission h1{font-size:28px}
+.goals{display:grid;gap:4px}.goals li{display:flex;align-items:center;gap:8px;font-weight:600}.goals li::before{content:"";width:15px;height:15px;border-radius:50%;background:#7f9d95;box-shadow:0 0 0 2px #56646d}.goals li[data-done]::before{background:#ffd45c;box-shadow:0 0 0 2px #56646d,0 0 12px 3px #ffc62e}
+.log{background:var(--paper);border-radius:8px;margin:18px 0;padding:12px 18px;min-height:104px;font-size:19px;display:grid;align-content:end;gap:3px}
+.log b{display:inline-block;min-width:3.2em;font-family:var(--slab);color:var(--wine)}
+.deck{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:stretch;padding:18px;border-radius:16px;background:repeating-linear-gradient(180deg,#e9edf0 0 7px,#c2cad1 7px 9px)}
+.sw{display:flex;align-items:center;gap:12px;min-height:52px;font-weight:600;white-space:nowrap}
+.sw u{position:relative;width:64px;height:34px;border-radius:8px;background:#3d2029;box-shadow:inset 0 3px 6px #000;flex:none}
+.sw u::before{content:"";position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:6px;background:linear-gradient(#fff,#b4bec6);transition:left .12s}
+.sw u::after{content:"";position:absolute;right:10px;top:12px;width:10px;height:10px;border-radius:50%;background:#7a4a56}
+.sw[aria-checked=true] u::before{left:33px}.sw[aria-checked=true] u::after{right:auto;left:10px;background:#7dffb0;box-shadow:0 0 9px #7dffb0}
+.resc{display:grid;grid-template-columns:172px 1fr;gap:16px}
+.resc .bigkey{margin:0 0 6px;height:calc(100% - 6px);font-size:27px}.resc .bigkey span{display:block;font:600 16px/1.2 var(--read);margin-top:7px}
+.resc .bigkey:disabled{background:#6d0a1f;transform:translateY(6px);box-shadow:none}
+.steps{display:grid;gap:5px;background:var(--paper);border-radius:6px;padding:12px 16px;align-content:center}
+.steps li{display:grid;grid-template-columns:18px 76px 1fr;gap:8px;align-items:baseline;min-height:28px;color:#74525d}
+.steps li::before{content:"";width:13px;height:13px;border-radius:50%;background:#cbbfae;align-self:center}
+.steps li[data-lit]{color:var(--ink)}.steps li[data-lit]::before{background:var(--cherry);box-shadow:0 0 8px var(--pink)}
+.steps b{font-family:var(--slab)}.steps em{display:block;font-style:normal;font-size:15px}
+.note{min-height:1.4em;font-weight:600}
+.exit{display:grid;gap:12px;align-content:center}
+.small{min-height:46px;padding:8px 20px;border-radius:10px;background:linear-gradient(#fff,#e9e2cf);font-weight:700;text-align:center;box-shadow:0 4px 0 #8b8068;transition:transform .08s,box-shadow .08s}.small:active,.small[aria-pressed=true]{transform:translateY(4px);box-shadow:0 0 0 #8b8068}
+/* recap */
+.recapgrid{display:grid;grid-template-columns:1fr 300px;gap:30px;align-items:start}
+.check{background:#f3fbec;color:#17352a;border-radius:4px 4px 0 0;padding:26px 30px 34px;box-shadow:0 14px 26px rgb(43 15 26/.35);-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/20px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/20px 100%}
+.check h1{font-size:34px}.check .sub{margin:4px 0 12px}
+.fix{position:relative;display:grid;grid-template-columns:1fr auto;gap:6px 24px;align-items:center;padding:16px 0;border-top:2px solid #9cc7ad}
+.fix .was{color:#7a3b1a}.fix .now{font:700 21px/1.3 var(--slab)}
+.fix .small{min-width:190px}
+.fix[data-saved] .small{background:#17614a;color:#fff;box-shadow:none}
+.stamp{position:absolute;right:222px;top:10px;padding:3px 10px;border:3px solid #bd1431;border-radius:6px;color:#a50f2a;font:700 15px/1.2 var(--slab);transform:rotate(-7deg) scale(1.7);opacity:0;transition:.16s}
+.fix[data-saved] .stamp{opacity:1;transform:rotate(-7deg)}
+.side{display:grid;gap:18px;text-align:center}
+.count{display:grid;justify-items:center;gap:10px;font-weight:600}
+.dlgx,dialog{background:var(--mint);color:var(--ink);border-radius:18px;box-shadow:0 0 0 7px #dfe4e8,0 0 0 13px var(--pink)}
+dialog h2{font-size:26px}dialog button{background:linear-gradient(#fff,#e9e2cf);border-radius:10px;box-shadow:0 4px 0 #8b8068}
+@media(max-width:960px){.wide{padding:0}.wide .cab{border-radius:34px 34px 0 0;padding:44px 40px}.talkgrid{grid-template-columns:1fr 1fr;gap:12px}.mid{grid-column:1/-1;order:3;grid-template-columns:120px 1fr;text-align:left}.wheel{width:120px;grid-row:1/3}.win{min-height:210px;margin:9px 2px}.mission,.deck,.recapgrid{grid-template-columns:1fr}.exit{grid-template-columns:1fr 1fr}.log{font-size:17px}}
+@media(max-width:560px){.wide .cab{padding:42px 38px}.win{min-height:170px;border-radius:70px 70px 10px 10px}.wave{gap:3px}.wave i{width:5px}.deck{padding:12px;margin:0 -6px}.resc,.fix{grid-template-columns:1fr}.steps li{grid-template-columns:16px 1fr}.steps li>div{grid-column:2}.stamp{right:0;top:-6px}.check{padding:20px 18px 30px;margin:0 -6px}.mid{grid-template-columns:92px 1fr}.wheel{width:92px}.clock{font-size:28px;justify-self:start}.fix .small{min-width:0}.tag{font-size:15px}}
+</style>
+</head>
+<body>
+<nav class="proto" aria-label="Prototype screens"><a href="index.html" aria-label="All concepts">←&nbsp;All</a><b>Booth Nine</b><button data-go="home">Home</button><button data-go="solo">Solo</button><button data-go="talk">Talk</button><button data-go="recap">Recap</button></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="mark" viewBox="0 0 214 96"><rect x="3" y="8" width="60" height="21" rx="10.5" fill="#2b0f1a"/><path d="M17 25h32v36a16 16 0 0 1-32 0z" fill="#e8537f"/><path d="M33 33v25" stroke="#b3265a" stroke-width="4" stroke-linecap="round"/><g fill="none" stroke="#2b0f1a" stroke-width="14"><circle cx="87" cy="52" r="17"/><path d="M121 76V52a16 16 0 0 1 32 0v24M205 34v41a17 17 0 0 1-31 9"/><circle cx="188" cy="52" r="17"/></g></symbol>
+<symbol id="vinyl" viewBox="0 0 200 200"><circle cx="100" cy="100" r="98" fill="#20090f"/><g fill="none" stroke="#55303b" stroke-width="1.5"><circle cx="100" cy="100" r="88"/><circle cx="100" cy="100" r="78"/><circle cx="100" cy="100" r="68"/><circle cx="100" cy="100" r="58"/></g><path d="M100 100 60 12a98 98 0 0 1 34-10zM100 100l40 88a98 98 0 0 1-34 10z" fill="#fff" opacity=".13"/><circle cx="100" cy="100" r="48" fill="#ff5c9a"/><path d="M52 100a48 48 0 0 1 96 0z" fill="#ffdf85"/></symbol>
+</defs></svg>
+
+<main>
+<section data-screen="home" class="phone home" aria-labelledby="h-home"><div class="cab">
+ <svg class="mark" role="img" aria-label="Tong"><use href="#mark"/></svg>
+ <h1 id="h-home" data-title tabindex="-1">What’ll it be?</h1>
+ <button class="start" data-go="talk"><span>Press start</span></button>
+ <p class="wait">Talk with someone else learning Spanish. 4 people are waiting.</p>
+ <div class="strips">
+  <button class="pick" data-go="solo"><span class="strip"><b>Second Chance</b><i></i><small>The hotel price that stopped you on Monday. 3 min, no mic.</small></span><span class="key" aria-hidden="true">B2</span></button>
+  <button class="pick" data-go="solo"><span class="strip"><b>Weak Spots</b><i></i><small><span data-weak>5</span> phrases ready to review</small></span><span class="key" aria-hidden="true">B3</span></button>
+ </div>
+ <ol class="bulbs" aria-label="This week: practiced Monday to Saturday"><li>M</li><li>T</li><li>W</li><li>T</li><li>F</li><li>S</li><li class="no">S</li></ol>
+ <p class="streak">6-day streak</p><p>18 minutes spoken this week</p>
+</div></section>
+
+<section data-screen="solo" class="phone solo" aria-labelledby="h-solo" hidden><div class="cab" data-solo>
+ <div class="top"><button class="x" data-go="home" aria-label="Close"><svg width="18" height="18" stroke="#2b0f1a" stroke-width="3.5" stroke-linecap="round"><path d="M3 3l12 12M15 3L3 15"/></svg></button><span class="lamp">Mic is off</span></div>
+ <h1 id="h-solo" data-title tabindex="-1">Second Chance</h1>
+ <div class="deck1"><div class="disc" aria-hidden="true"><svg viewBox="0 0 200 200"><use href="#vinyl"/><circle cx="100" cy="100" r="6" fill="#2b0f1a"/></svg></div>
+ <div data-round="1"><div class="card"><p>Monday, Noor asked you:</p><p class="say"><span lang="es">¿Y si nos quedamos en el Hotel Miramar? Son 180 euros la noche.</span></p><p class="do">Say it’s over your budget and suggest looking for another.</p></div>
+  <div class="choices" role="group" aria-label="Your reply">
+   <button class="pick" data-choice="0" data-focus aria-pressed="false"><span class="strip"><i></i><b><span lang="es">Es muy caro.</span></b></span><span class="key" aria-hidden="true">A</span></button>
+   <button class="pick" data-choice="1" aria-pressed="false"><span class="strip"><i></i><b><span lang="es">Se sale de mi presupuesto. ¿Buscamos otro?</span></b></span><span class="key" aria-hidden="true">B</span></button>
+   <button class="pick" data-choice="2" aria-pressed="false"><span class="strip"><i></i><b><span lang="es">Salgo de mi presupuesto. ¿Buscamos otra?</span></b></span><span class="key" aria-hidden="true">C</span></button>
+  </div></div>
+ <div data-round="2" hidden><div class="card"><p>Now you’re at a market, looking at a lamp.</p><form data-gap><p class="gap say"><span lang="es">Me encanta la lámpara, pero se</span> <input data-focus aria-label="Missing word" lang="es" autocomplete="off" autocapitalize="off" spellcheck="false"> <span lang="es">de mi presupuesto. ¿Me puede hacer un descuento?</span></p><button class="bigkey">Check it</button></form></div></div>
+ <div data-round="3" hidden><div class="card"><h2 data-focus tabindex="-1" class="slab" style="font-size:24px">You got it back.</h2><p class="say"><span lang="es">Se sale de mi presupuesto. ¿Buscamos otro?</span></p><p class="do">It comes round again in 2 days, in a new place.</p></div><button class="bigkey" data-go="home">Done</button></div>
+ </div>
+ <p class="slip" data-feedback role="status" hidden></p>
+ <button class="bigkey" data-next hidden>Next</button>
+</div></section>
+
+<section data-screen="talk" class="wide" aria-labelledby="h-talk" hidden><div class="cab" data-talk data-video="on" data-mic="on" data-speaker="none" data-rescue="0" data-agreed="no">
+ <div class="mission"><div><h1 id="h-talk" data-title tabindex="-1">Agree on one place to stay this weekend.</h1><p>Your limit is 120 € a night. Noor can’t see it.</p></div><ol class="goals"><li data-goal="1">Say your limit</li><li data-goal="2">Agree on a place</li></ol></div>
+ <div class="talkgrid">
+  <div class="win" data-who="noor"><svg class="cam" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="320" fill="#ffc7d6"/><path d="M0 0h400v210H0z" fill="#8fd6d2"/><path d="M60 0h130v150H60zM214 0h130v150H214z" fill="#ffe9a8"/><path d="M60 90q40-30 70 0t60-10v70H60zM214 80q50 20 80-5t50 5v70H214z" fill="#ff9c7a"/><path d="M0 215h400v105H0z" fill="#d62a47"/><path d="M40 215v105M100 215v105M160 215v105M220 215v105M280 215v105M340 215v105" stroke="#9f1330" stroke-width="5"/><g class="bob"><path d="M262 150h26a32 32 0 0 1 0 72h-26" fill="none" stroke="#fffaec" stroke-width="18"/><path d="M130 118h142v112a44 44 0 0 1-44 44h-54a44 44 0 0 1-44-44z" fill="#fffaec"/><path d="M130 142h142v16H130z" fill="#0fa3a3"/><ellipse cx="201" cy="118" rx="71" ry="14" fill="#5b2d1c"/><path d="M175 92q-14-16 0-30t0-28M225 92q-14-16 0-30t0-28" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".8"/><g class="eyes" fill="#2b0f1a"><circle cx="172" cy="192" r="9"/><circle cx="230" cy="192" r="9"/></g><path class="mouth" d="M184 212h34a17 17 0 0 1-34 0z" fill="#a5122e"/><circle cx="152" cy="212" r="10" fill="#ff9fb8"/><circle cx="250" cy="212" r="10" fill="#ff9fb8"/></g></svg><span class="novid"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span><span class="tag">Noor</span></div>
+  <div class="mid"><div class="clock" data-timer data-segs role="img" aria-label="Call time"></div>
+   <svg class="wheel" viewBox="0 0 200 200" aria-hidden="true"><g class="spin"><use href="#vinyl"/></g><g class="eyes" fill="#2b0f1a"><circle cx="86" cy="94" r="6"/><circle cx="114" cy="94" r="6"/></g><path class="mouth" d="M90 106h20a10 10 0 0 1-20 0z" fill="#6d0a1f"/><path d="M186 6v62l-34 32" fill="none" stroke="#dfe4e8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="186" cy="8" r="9" fill="#8e99a3"/></svg>
+   <p class="wsay"><b class="slab">Third wheel</b><br><span data-wheel-out role="status"></span></p></div>
+  <div class="win" data-who="you"><svg class="cam" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="320" fill="#ffdf85"/><path d="M0 0h400v36H0z" fill="#fff"/><path d="M0 0h36v36H0zM72 0h36v36H72zM144 0h36v36h-36zM216 0h36v36h-36zM288 0h36v36h-36zM360 0h36v36h-36z" fill="#2b0f1a"/><circle cx="318" cy="118" r="38" fill="#fff" stroke="#0b6468" stroke-width="10"/><path d="M318 96v22l14 10" stroke="#0b6468" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M0 262h400v58H0z" fill="#0fa3a3"/><path d="M236 40 214 112" stroke="#fff" stroke-width="15" stroke-linecap="round"/><path d="M236 40 214 112" stroke="#bd1431" stroke-width="15" stroke-dasharray="11 11"/><path d="M140 128h122l-20 146h-82z" fill="#ff9fc0"/><path d="M152 132h20l12 138h-14z" fill="#fff" opacity=".5"/><path d="M132 128q-4-34 34-32 6-30 38-28 32-4 38 28 34 0 28 32z" fill="#fffaec"/><circle cx="188" cy="60" r="16" fill="#bd1431"/><path d="M190 46q6-20 24-20" stroke="#4b7a2c" stroke-width="5" fill="none"/><path d="M150 274h102l12 14H138z" fill="#e6edf0"/><g class="eyes" fill="#2b0f1a"><circle cx="178" cy="176" r="9"/><circle cx="226" cy="176" r="9"/></g><path class="mouth" d="M187 194h30a15 15 0 0 1-30 0z" fill="#8c0f2a"/><circle cx="163" cy="195" r="8" fill="#ff5c9a"/><circle cx="241" cy="195" r="8" fill="#ff5c9a"/></svg><span class="novid"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span><span class="tag">You</span></div>
+ </div>
+ <ol class="log" data-log aria-label="Live captions" aria-live="polite"></ol>
+ <div class="deck">
+  <div><button class="sw" role="switch" aria-checked="true" data-mic-btn><u></u><span data-mic-label>Mic on</span></button><button class="sw" role="switch" aria-checked="true" data-video-btn><u></u><span data-video-label>Cameras on</span></button></div>
+  <div class="resc"><button class="bigkey" data-rescue-btn>Rescue<span data-rescue-next>Get a hint</span></button>
+   <div><ol class="steps"><li data-step="1"><b>Hint</b><div data-step-body="1" hidden>Say it costs more than you planned to spend. Then suggest a next step.</div></li><li data-step="2"><b>Starter</b><div data-step-body="2" hidden><span lang="es">Se sale de…</span></div></li><li data-step="3"><b>Sentence</b><div data-step-body="3" hidden><span lang="es">Se sale de mi presupuesto. ¿Buscamos otro?</span> <em>It’s over my budget. Shall we look for another one?</em></div></li></ol><p class="note" data-rescue-note role="status"></p></div></div>
+  <div class="exit"><button class="small" data-go="recap">Leave</button><button class="small" data-safety>Report</button></div>
+ </div>
+</div></section>
+
+<section data-screen="recap" class="wide" aria-labelledby="h-recap" hidden><div class="cab" data-recap data-count="0"><div class="recapgrid">
+ <div class="check"><h1 id="h-recap" data-title tabindex="-1">Your check: three fixes</h1><p class="sub">Only you can see these. Noor gets a separate check.</p>
+  <article class="fix" data-fix="1"><div><p class="was">You said: <span lang="es">Es muy caro. Yo…</span></p><p class="now"><span lang="es">Se sale de mi presupuesto. ¿Buscamos otro?</span></p><p>What you said was correct. This also tells them what to do next.</p></div><button class="small" data-save="1" aria-pressed="false"><span data-save-label>Send to Weak Spots</span></button><span class="stamp" aria-hidden="true">Sent</span></article>
+  <article class="fix" data-fix="2"><div><p class="was">You said: <span lang="es">La playa es cerca del hostal.</span></p><p class="now"><span lang="es">La playa está cerca del hostal.</span></p><p>Use estar to say where something is.</p></div><button class="small" data-save="2" aria-pressed="false"><span data-save-label>Send to Weak Spots</span></button><span class="stamp" aria-hidden="true">Sent</span></article>
+  <article class="fix" data-fix="3"><div><p class="was">You said: <span lang="es">¿Qué tiempo sale el tren?</span></p><p class="now"><span lang="es">¿A qué hora sale el tren?</span></p><p>Tiempo is weather, or how long. For clock time, ask a qué hora.</p></div><button class="small" data-save="3" aria-pressed="false"><span data-save-label>Send to Weak Spots</span></button><span class="stamp" aria-hidden="true">Sent</span></article>
+ </div>
+ <aside class="side"><svg class="mark" role="img" aria-label="Tong"><use href="#mark"/></svg>
+  <div class="count"><div class="clock" data-weak-seg></div><span>in Weak Spots</span><span data-recap-note role="status">Nothing sent yet.</span></div>
+  <button class="bigkey" data-go="solo">Practice now</button>
+  <div class="card" style="margin:0"><p><b class="slab">Good talk with Noor?</b></p><p style="margin:4px 0 12px">If you both say yes, you’re connected.</p><button class="small" style="width:100%" data-again aria-pressed="false"><span data-again-label>Talk again</span></button></div>
+  <button class="small" data-go="home">Home</button></aside>
+</div></div></section>
+</main>
+<dialog aria-labelledby="dlg-t"><h2 id="dlg-t">Something wrong?</h2><p data-dlg-note role="status">Noor won’t be told either way.</p><button data-dlg-act>Report Noor</button><button data-dlg-act>Block Noor</button><button data-dlg-close>Back to the call</button></dialog>
+<script>
+(()=>{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const es=t=>`<span lang="es">${t}</span>`;
+const each=(s,f)=>$$(s).forEach(f);
+/* ---- seven-segment digits, drawn so no font is needed ---- */
+const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'};
+const BOX={a:[3,0,10,3],b:[13,3,3,9],c:[13,15,3,9],d:[3,24,10,3],e:[0,15,3,9],f:[0,3,3,9],g:[3,12,10,3]};
+function seg(str){let x=0,o='';for(const c of str){if(c===':'){o+=`<rect x="${x}" y="8" width="3" height="3"/><rect x="${x}" y="16" width="3" height="3"/>`;x+=8;continue}
+ for(const k in BOX){const[a,b,w,h]=BOX[k];o+=`<rect x="${x+a}" y="${b}" width="${w}" height="${h}" rx="1.2"${SEG[c].includes(k)?'':' class="off"'}/>`}x+=21}
+ return `<svg class="seg" viewBox="0 0 ${x-5} 27" fill="currentColor" aria-hidden="true">${o}</svg><span class="sr">${str}</span>`}
+each('[data-seg]',e=>e.innerHTML=seg(e.dataset.seg));
+/* ---- screens ---- */
+const screens=$$('[data-screen]');
+function show(focus){let n=location.hash.slice(1);if(!screens.some(s=>s.dataset.screen===n))n='home';
+ screens.forEach(s=>s.hidden=s.dataset.screen!==n);document.body.dataset.at=n;
+ each('.proto [data-go]',b=>b.setAttribute('aria-current',b.dataset.go===n?'page':'false'));
+ if(focus){scrollTo(0,0);const h=$(`[data-screen="${n}"] [data-title]`);h&&h.focus({preventScroll:true})}
+ n==='talk'?startTalk():stopTalk();if(n==='solo')resetSolo()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;
+ if(location.hash==='#'+b.dataset.go)show(true);else location.hash=b.dataset.go});
+addEventListener('hashchange',()=>show(true));
+/* ---- solo: Second Chance ---- */
+const solo=$('[data-solo]'),fb=$('[data-feedback]'),check=$('[data-check]');
+const SAY=[
+ ['close',`Good Spanish, but it leaves them guessing. Say what you want to do next, too.`],
+ ['right',`That’s it. ${es('Se sale')} means it goes over, and ${es('¿buscamos otro?')} keeps the plan moving.`],
+ ['wrong',`${es('Salgo')} means you are the one going over. It’s the hotel, so ${es('se sale')}. Hotel is masculine, so ${es('otro')}.`]];
+let picked=null;
+const setCheck=(t,dis)=>{if(check){$('[data-check-label]').textContent=t;check.disabled=!!dis}};
+function round(n){solo.dataset.step=n;delete solo.dataset.verdict;fb.innerHTML='';fb.hidden=true;
+ each('[data-round]',r=>r.hidden=r.dataset.round!==String(n));const x=$('[data-next]');if(x)x.hidden=true;setCheck(n===3?'Done':'Check',n===1)}
+function resetSolo(){picked=null;each('[data-choice]',b=>{b.disabled=false;b.setAttribute('aria-pressed','false');delete b.dataset.verdict});$('[data-gap] input').value='';$('[data-gap] input').readOnly=false;round(1)}
+function verdict(v,msg){solo.dataset.verdict=v;fb.hidden=false;fb.dataset.verdict=v;
+ fb.innerHTML=`<b>${v==='right'?'Right':v==='close'?'Almost':'Not yet'}</b> ${msg}`;
+ if(v==='right'){const x=$('[data-next]');if(x)x.hidden=false;setCheck('Next')}}
+function judge(b){const[v,m]=SAY[b.dataset.choice];b.dataset.verdict=v;verdict(v,m);if(v==='right')each('[data-choice]',c=>c.disabled=true)}
+each('[data-choice]',b=>b.addEventListener('click',()=>{each('[data-choice]',c=>c.setAttribute('aria-pressed',c===b));
+ picked=b;if(check){fb.hidden=true;delete solo.dataset.verdict;setCheck('Check')}else judge(b)}));
+function judgeGap(){const i=$('[data-gap] input'),a=i.value.trim().toLowerCase().normalize('NFD').replace(/[^a-z ]/g,'');
+ if(!a){verdict('close','Type the missing word first.');return}
+ if(a==='sale'||a==='se sale'){i.value='sale';i.readOnly=true;verdict('right','Same phrase, new place. That’s the point.')}
+ else verdict('wrong',`The lamp is what goes over. Use ${es('salir')} for “it”.`)}
+$('[data-gap]').addEventListener('submit',e=>{e.preventDefault();if(solo.dataset.verdict!=='right')judgeGap();else advance()});
+function advance(){const n=+solo.dataset.step;if(n<3){round(n+1);const t=$(`[data-round="${n+1}"] [data-focus]`);t&&t.focus({preventScroll:true})}else location.hash='home'}
+$('[data-next]')?.addEventListener('click',advance);
+check?.addEventListener('click',()=>{const n=+solo.dataset.step;if(n===3||solo.dataset.verdict==='right')advance();else if(n===1)picked&&judge(picked);else judgeGap()});
+/* ---- talk ---- */
+const talk=$('[data-talk]'),rb=$('[data-rescue-btn]');let timers=[],secs=252,tick;
+const at=(s,f)=>timers.push(setTimeout(f,s*1000));
+const speak=w=>talk.dataset.speaker=w;
+const log=(who,t)=>{const l=$('[data-log]'),li=document.createElement('li');li.dataset.by=who;li.innerHTML=`<b>${who==='you'?'You':'Noor'}</b> ${es(t)}`;l.append(li);while(l.children.length>3)l.firstChild.remove()};
+const wheel=h=>$('[data-wheel-out]').innerHTML=h;
+const clock=()=>{const t=String(secs/60|0).padStart(2,'0')+':'+String(secs%60).padStart(2,'0');each('[data-timer]',e=>{if('segs' in e.dataset)e.innerHTML=seg(t);else e.textContent=t});talk.style.setProperty('--sec',secs)};
+const NEXT=['Get a hint','Get a starter','Get the sentence','I said it'];
+function rescue(n){talk.dataset.rescue=n;each('[data-step-body]',e=>e.hidden=+e.dataset.stepBody>n);each('[data-step]',e=>e.toggleAttribute('data-lit',+e.dataset.step<=n));if(n<4)$('[data-rescue-next]').textContent=NEXT[n]}
+function stopTalk(){timers.forEach(clearTimeout);timers=[];clearInterval(tick)}
+function startTalk(){stopTalk();secs=252;clock();tick=setInterval(()=>{secs++;clock()},1000);talk.dataset.agreed='no';rb.disabled=false;rescue(0);$('[data-log]').innerHTML='';
+ each('[data-goal]',g=>g.removeAttribute('data-done'));$('[data-rescue-note]').textContent='';
+ wheel('Listening. I only step in if you both get stuck.');
+ log('noor','¿Y si nos quedamos en el Hotel Miramar? Son 180 euros la noche.');speak('noor');
+ at(4,()=>{log('you','Mmm… es muy caro. Yo…');speak('you')});at(7,()=>speak('none'));
+ at(14,()=>{if(talk.dataset.rescue==='0'){speak('wheel');wheel(es('Noor propone 180 euros. ¿Cuál es tu límite?'));at(5,()=>talk.dataset.speaker==='wheel'&&speak('none'))}})}
+rb.addEventListener('click',()=>{const n=+talk.dataset.rescue;if(n<3){if(talk.dataset.speaker==='wheel')speak('none');rescue(n+1);return}
+ if(talk.dataset.mic==='off'){$('[data-rescue-note]').textContent='Turn your mic on first.';return}
+ $('[data-rescue-note]').textContent='Saved for your recap.';rb.disabled=true;$('[data-rescue-next]').textContent='Said it';
+ log('you','Se sale de mi presupuesto. ¿Buscamos otro?');speak('you');$('[data-goal="1"]').setAttribute('data-done','');
+ at(3,()=>{log('noor','Vale. Vi un hostal por 95 euros, cerca de la playa.');speak('noor')});
+ at(7,()=>{speak('none');talk.dataset.agreed='yes';$('[data-goal="2"]').setAttribute('data-done','');wheel('You agreed on a place. Nice save.')})});
+$('[data-mic-btn]').addEventListener('click',e=>{const on=talk.dataset.mic==='off';talk.dataset.mic=on?'on':'off';e.currentTarget.setAttribute('aria-checked',on);$('[data-mic-label]').textContent=on?'Mic on':'Mic off';if(!on&&talk.dataset.speaker==='you')speak('none');if(on)$('[data-rescue-note]').textContent=''});
+$('[data-video-btn]').addEventListener('click',e=>{const on=talk.dataset.video==='off';talk.dataset.video=on?'on':'off';e.currentTarget.setAttribute('aria-checked',on);$('[data-video-label]').textContent=on?'Cameras on':'Voice only'});
+const dlg=$('dialog');each('[data-safety]',b=>b.addEventListener('click',()=>{$('[data-dlg-note]').textContent='Noor won’t be told either way.';dlg.showModal()}));
+each('[data-dlg-act]',b=>b.addEventListener('click',()=>$('[data-dlg-note]').textContent='This is a prototype, so nothing was sent.'));
+$('[data-dlg-close]').addEventListener('click',()=>dlg.close());
+/* ---- recap ---- */
+const recap=$('[data-recap]');
+each('[data-save]',b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true',k=b.dataset.save;b.setAttribute('aria-pressed',on);
+ $('[data-save-label]',b).textContent=on?'In Weak Spots':'Send to Weak Spots';
+ $(`[data-fix="${k}"]`).toggleAttribute('data-saved',on);each(`[data-slot="${k}"]`,s=>s.toggleAttribute('data-full',on));
+ const n=$$('[data-save][aria-pressed=true]').length;recap.dataset.count=n;each('[data-weak]',w=>w.textContent=5+n);each('[data-weak-seg]',w=>w.innerHTML=seg('0'+(5+n)));
+ $('[data-recap-note]').textContent=n===3?'All three sent. First review is tomorrow.':n?`${n} of 3 sent.`:'Nothing sent yet.'}));
+each('[data-weak-seg]',w=>w.innerHTML=seg('05'));
+$('[data-again]').addEventListener('click',e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);$('[data-again-label]').textContent=on?'You said yes':'Talk again'});
+show(false);
+})();
+</script>
+</body></html>
