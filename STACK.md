@@ -18,9 +18,10 @@ How we build [PLAN.md](PLAN.md), and what comes first. Checked against current d
 | Web and phone UI | SvelteKit and TypeScript, built as a static app | Small downloads, and spring and motion tools are built in, which suits a UI full of buttons and dials |
 | Phone | Installable web app first, then the same code in Capacitor for the app stores | Solo needs no mic, so the browser is enough to start |
 | Calls | LiveKit Cloud | Voice and video in one room, and each person's audio arrives separately |
-| Speech-to-text | Cohere Transcribe 2.0, on a GPU that shuts down when idle | Can write down exactly what was said, and is strong on mixed Spanish and English |
-| AI tutor | Qwen3.6-35B-A3B, through a hosted service at first | One model for recaps, rescues and exercises, and the same model can move to our own hardware |
-| Audio files | S3-compatible storage with automatic expiry | Makes the "how long audio is kept" rule enforceable |
+| Speech-to-text | Cohere Transcribe 2.0, paid per second through OpenRouter | Can write down exactly what was said, and is strong on mixed Spanish and English |
+| AI tutor | Qwen3.6-35B-A3B, through OpenRouter at first | One model for recaps, rescues and exercises, and the same model can move to our own hardware |
+| Audio files | The server's temporary storage | Deleted once the recap is written. A backed-up disk would keep copies for days. |
+| Hosting | Render, with one server and Postgres | Builds straight from this repo. Steps are in [HOSTING.md](HOSTING.md). |
 
 TypeScript types are generated from the Rust ones, so the two sides can't drift apart.
 
@@ -55,7 +56,7 @@ All of these are open source (Apache 2.0) unless noted. You can download the mod
 ### Where they run
 
 1. **Building and testing:** the RTX 4070 SUPER here. Cohere should fit easily. Qwen spills into system memory, so run them one at a time.
-2. **First users:** Qwen through DeepInfra. We found no hosted service offering Cohere, so run it on Modal, which charges by the second and shuts down when idle.
+2. **First users:** both through OpenRouter, with one account. Cohere has been there since December 8, 2026. `speech/modal_app.py` can run it on a rented GPU if that ever changes.
 3. **Growth:** at roughly 1,000–3,000 calls a month, price a GPU rented for the evening hours. Consider our own LiveKit server from about 1,250. Both are estimates.
 
 The Rust server reaches every model through one small interface, so switching models or hosts is a settings change. Real users shouldn't depend on a home computer.
@@ -106,7 +107,7 @@ Placement, the starter path and streaks fill out the first version after that. R
 | Video between strangers | Someone can show something a transcript will never catch, and we don't record video | Test the frame checker on 200 ordinary webcam images with varied skin tones before step 5. Until then, video calls are by invite only. |
 | Calls on iPhone | Reports about mic access inside app wrappers are mixed | Test mic and camera on a real iPhone during step 2 |
 | iPhone reminders | Web push works only after the app is added to the Home Screen (iOS 16.4+) | Fine for early testers; Capacitor fixes it later |
-| Where voice data goes | DeepInfra runs in the US. Some Modal setups keep inputs for up to 7 days; its Servers and Endpoints don't store them. | Use the Modal options that store nothing, and name every service in the consent text |
+| Where voice data goes | OpenRouter passes audio to Cohere and transcripts to a company that runs Qwen. It lists both models with companies that keep nothing, except suspected child abuse material. | Every OpenRouter request asks only for companies that keep nothing. Still to do: name every service in the consent text |
 | Rescue hints feel slow | On the test PC the tutor alone takes 2.7 to 4.4 seconds, so most requests hit the 5-second limit and show the handwritten hint | Time it on hosted models, then show the hint as it's written |
 
 ## Rough cost of a ten-minute call
@@ -116,8 +117,8 @@ Estimates for two people on video, before free allowances.
 | Part | Cost | Based on |
 | --- | --- | --- |
 | Video call | $0.04 | LiveKit minutes and data at 1.5 Mbps each way. Add $0.02 if LiveKit records the audio. |
-| Speech-to-text | about $0.03 | Around 100 seconds of a small Modal GPU, including start-up |
-| Recaps and hints | under $0.01 | 8,000 tokens in and 6,000 out on DeepInfra |
+| Speech-to-text | $0.03 | Two people, ten minutes each, at $0.09 an hour on OpenRouter |
+| Recaps and hints | under $0.01 | 8,000 tokens in and 6,000 out on OpenRouter |
 | **Total** | **about $0.08** | |
 
 LiveKit's free plan covers about 220 of these calls a month if we record the audio ourselves. Its own recording allowance runs out after 3 calls. The next plan is $50 a month.
@@ -125,7 +126,7 @@ LiveKit's free plan covers about 220 of these calls a month if we record the aud
 ## Decisions for you
 
 1. **Launch language.** Suggestion: Spanish, since IDEAS.md already uses it. The model picks assume it.
-2. **Launch countries.** Suggestion: the US first. Launching in Europe would probably mean keeping voice data there, which rules out DeepInfra and changes the hosting plan.
+2. **Launch countries.** Suggestion: the US first. Launching in Europe would probably mean keeping voice data there, which means checking where each OpenRouter company runs and changes the hosting plan.
 
 ## Sources
 
@@ -133,4 +134,4 @@ LiveKit's free plan covers about 220 of these calls a month if we record the aud
 
 **Models:** [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) · [MOSS-Transcribe-Diarize](https://huggingface.co/OpenMOSS-Team/MOSS-Transcribe-Diarize) · [Nemotron 3.5 streaming](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) · [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) · [Qwen3.6-27B](https://huggingface.co/Qwen/Qwen3.6-27B) · [Ministral 3 14B](https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512) · [Shieldstral](https://huggingface.co/mistralai/Shieldstral-1.0-3B) · [Qwen3Guard](https://huggingface.co/Qwen/Qwen3Guard-Gen-4B) · [viddexa](https://huggingface.co/viddexa/nsfw-detection-2-mini) · [Marqo](https://huggingface.co/Marqo/nsfw-image-detection-384) · [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) · [Chatterbox Mexico](https://huggingface.co/ResembleAI/Chatterbox-Multilingual-es-mx-latam)
 
-**Evidence and hosting:** [Speech-to-text in Spanish classes](https://arxiv.org/abs/2610.38016) · [Cohere's paper](https://arxiv.org/abs/2612.19230) · [Closed models over-correcting Spanish](https://files.eric.ed.gov/fulltext/EJ1494470.pdf) · [Qwen voice accent reports](https://github.com/QwenLM/Qwen3-TTS/discussions/230) · [DeepInfra pricing](https://deepinfra.com/pricing) · [DeepInfra privacy](https://docs.deepinfra.com/account/data-privacy) · [Modal pricing](https://modal.com/pricing) · [Modal data retention](https://modal.com/docs/guide/security)
+**Evidence and hosting:** [Speech-to-text in Spanish classes](https://arxiv.org/abs/2610.38016) · [Cohere's paper](https://arxiv.org/abs/2612.19230) · [Closed models over-correcting Spanish](https://files.eric.ed.gov/fulltext/EJ1494470.pdf) · [Qwen voice accent reports](https://github.com/QwenLM/Qwen3-TTS/discussions/230) · [OpenRouter speech model](https://openrouter.ai/cohere/transcribe-2) · [OpenRouter data retention](https://openrouter.ai/docs/guides/features/zdr) · [Modal pricing](https://modal.com/pricing) · [Modal data retention](https://modal.com/docs/guide/security)

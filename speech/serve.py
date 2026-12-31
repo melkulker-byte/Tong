@@ -14,15 +14,17 @@ from huggingface_hub import snapshot_download
 from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
 
 MODEL = os.environ.get("SPEECH_MODEL", "CohereLabs/cohere-transcribe-2.0")
+REVISION = os.environ.get("SPEECH_REVISION")
+PRELOAD = os.environ.get("SPEECH_PRELOAD") == "1"  # for a rented GPU: load before answering, and stay loaded
 IDLE_SECONDS = int(os.environ.get("SPEECH_IDLE_SECONDS", "900"))
 GPU = torch.cuda.is_available()
 one_at_a_time = asyncio.Lock()
 model = None
 used = 0.0
 try:
-    folder = snapshot_download(MODEL, local_files_only=True)
+    folder = snapshot_download(MODEL, revision=REVISION, local_files_only=True)
 except Exception:
-    folder = snapshot_download(MODEL)  # about 5 GB, the first time only
+    folder = snapshot_download(MODEL, revision=REVISION)  # about 5 GB, the first time only
 # Load by folder, not by name. By name and offline, the library quietly swaps in the wrong tokenizer
 # for word times, and every time comes out wrong.
 processor = AutoProcessor.from_pretrained(folder)
@@ -64,6 +66,10 @@ async def make_room():
 
 @asynccontextmanager
 async def life(_):
+    if PRELOAD:
+        ready()
+        yield
+        return
     task = asyncio.create_task(make_room())
     yield
     task.cancel()

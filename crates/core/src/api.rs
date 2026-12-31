@@ -38,6 +38,8 @@ wire! {
         pub people: Vec<Person>,
         pub goals: Vec<String>,
         pub started_at: Option<i64>,
+        /// Calls have a time limit, because every minute costs money.
+        pub ends_at: Option<i64>,
         pub ended: bool,
         pub recording: bool,
         pub now: i64,

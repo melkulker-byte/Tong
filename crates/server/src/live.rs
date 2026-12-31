@@ -13,6 +13,7 @@ struct Room {
     here: HashMap<Uuid, u32>,
     changed: broadcast::Sender<()>,
     empty_since: Option<i64>,
+    here_since: i64,
 }
 
 #[derive(Default)]
@@ -21,7 +22,10 @@ pub struct Hub(Mutex<HashMap<Uuid, Room>>);
 impl Hub {
     fn enter(&self, call: Uuid, player: Uuid) -> broadcast::Receiver<()> {
         let mut rooms = self.0.lock().unwrap();
-        let room = rooms.entry(call).or_insert_with(|| Room { here: HashMap::new(), changed: broadcast::channel(32).0, empty_since: None });
+        let room = rooms.entry(call).or_insert_with(|| Room { here: HashMap::new(), changed: broadcast::channel(32).0, empty_since: None, here_since: now() });
+        if room.here.is_empty() {
+            room.here_since = now();
+        }
         *room.here.entry(player).or_default() += 1;
         room.empty_since = None;
         room.changed.subscribe()
@@ -51,6 +55,10 @@ impl Hub {
     pub fn empty_since(&self, call: Uuid, boot: i64) -> Option<i64> {
         self.0.lock().unwrap().get(&call).map_or(Some(boot), |r| r.empty_since)
     }
+    /// When someone sat down, or `None` while nobody is here.
+    pub fn here_since(&self, call: Uuid) -> Option<i64> {
+        self.0.lock().unwrap().get(&call).filter(|r| !r.here.is_empty()).map(|r| r.here_since)
+    }
     pub fn forget(&self, call: Uuid) {
         let mut rooms = self.0.lock().unwrap();
         if rooms.get(&call).is_some_and(|r| r.here.is_empty()) {
@@ -65,7 +73,7 @@ async fn snapshot(app: &App, call: Uuid) -> Result<Live> {
     let names: HashMap<Uuid, String> = sqlx::query_as::<_, (Uuid, String)>("SELECT id, name FROM players WHERE id = ANY($1)").bind(&ids).fetch_all(&app.db).await?.into_iter().collect();
     let people = [(c.host, c.host_records), (c.guest, c.guest_records)].into_iter()
         .filter_map(|(id, record)| Some(Person { id: id?, name: names.get(&id?)?.clone(), here: app.hub.here(call, id?), record })).collect();
-    Ok(Live { people, recording: c.recording(), goals: c.goals.0, started_at: c.started_at, ended: c.ended_at.is_some(), now: now() })
+    Ok(Live { people, recording: c.recording(), goals: c.goals.0, ends_at: c.started_at.map(|s| s + app.cfg.longest_call), started_at: c.started_at, ended: c.ended_at.is_some(), now: now() })
 }
 
 #[derive(serde::Deserialize)]

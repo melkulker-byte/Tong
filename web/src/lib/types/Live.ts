@@ -4,4 +4,8 @@ import type { Person } from "./Person";
 /**
  * Everything about a call that both people should see the same way.
  */
-export type Live = { people: Array<Person>, goals: Array<string>, started_at: number | null, ended: boolean, recording: boolean, now: number, };
+export type Live = { people: Array<Person>, goals: Array<string>, started_at: number | null, 
+/**
+ * Calls have a time limit, because every minute costs money.
+ */
+ends_at: number | null, ended: boolean, recording: boolean, now: number, };

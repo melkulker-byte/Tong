@@ -34,6 +34,8 @@
 	const live = $derived(call?.live);
 	const them = $derived(call?.them);
 	const goals = $derived(live?.goals ?? []);
+	/** Whole minutes, so a screen reader doesn't count every second. */
+	const minutes = $derived(live?.started_at && live.ends_at ? Math.ceil((live.ends_at - live.started_at - time) / 60_000) : 99);
 	const lines = $derived(help ? [{ kind: 'Hint', text: help.hints[0]!, es: false }, { kind: 'Start with', text: help.hints[1]!, es: true }, { kind: 'Full line', text: help.better, es: true }] : []);
 
 	async function look() {
@@ -121,7 +123,7 @@
 			<h1>{mission.title}</h1>
 			<p>{invite.mine ? mission.brief : `With ${invite.host}. ${mission.brief}`}</p>
 			{#if blocked}<p class="oops" role="alert">{blocked}</p><button class="ghost" onclick={look}>Try again</button>{/if}
-			<label class="check"><input type="checkbox" checked={record} onchange={(e) => agree(e.currentTarget.checked)} /><span><b>Record our voices for a recap</b>Only if you both say yes. We delete the audio once the recap is written.</span></label>
+			<label class="check"><input type="checkbox" checked={record} onchange={(e) => agree(e.currentTarget.checked)} /><span><b>Record our voices for a recap</b>Only if you both say yes. Services we rent turn it into text and don’t keep it. We delete the audio once the recap is written.</span></label>
 			{#if oops}<p class="oops" role="alert">{oops}</p>{/if}
 			<button class="cta" disabled={sitting || looking || !audio} onclick={sit}>{sitting ? 'Taking your seat' : 'Take your seat'}</button>
 		</div>
@@ -162,7 +164,7 @@
 			{:else if live?.started_at && opener && !goals.length}
 				<div class="hint"><p>One way to start</p><b lang="es">{mission.opener}</b><p class="en">{mission.opener_en}</p><div><button onclick={() => (opener = false)}>Got it</button></div></div>
 			{/if}
-			<p class="note" role="status">{slow || (call.weak ? 'Your connection is weak. If the picture drops, your voices come first.' : live?.started_at && !call.theirMic ? `${them?.name} is muted` : '')}</p>
+			<p class="note" role="status">{slow || (call.weak ? 'Your connection is weak. If the picture drops, your voices come first.' : minutes <= 3 ? `This call ends in ${minutes > 1 ? `${minutes} minutes` : 'a minute'}. You can start another.` : live?.started_at && !call.theirMic ? `${them?.name} is muted` : '')}</p>
 			<div class="ctl">
 				<button aria-label="Mute" aria-pressed={!call.mic} onclick={() => call!.setMic(!call!.mic)}><Icon name={call.mic ? 'mic' : 'micoff'} /></button>
 				<button aria-label="Turn camera off" aria-pressed={!call.cam} onclick={() => call!.setCam(!call!.cam)}><Icon name={call.cam ? 'cam' : 'camoff'} /></button>

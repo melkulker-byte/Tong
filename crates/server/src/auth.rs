@@ -1,8 +1,8 @@
 //! Guest sign-in: a name and an 18+ confirmation, remembered by a private cookie.
 //! Real accounts and age checks come before strangers can be matched.
 
-use crate::{App, error::{Error, Result, bad}, now};
-use axum::{Json, extract::{FromRequestParts, Request, State}, http::{HeaderMap, Method, StatusCode, header, request::Parts}, middleware::Next, response::{IntoResponse, Response}};
+use crate::{App, error::{Error, Result, bad, too_many}, limits, now};
+use axum::{Json, extract::{ConnectInfo, FromRequestParts, Request, State}, http::{HeaderMap, Method, StatusCode, header, request::Parts}, middleware::Next, response::{IntoResponse, Response}};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use sha2::{Digest, Sha256};
 use tong_core::{moment::Moment, recap::Recap};
@@ -53,13 +53,16 @@ pub struct SignUp {
     tz: i32,
 }
 
-pub async fn sign_up(State(app): State<App>, Json(b): Json<SignUp>) -> Result<impl IntoResponse> {
+pub async fn sign_up(State(app): State<App>, ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>, headers: HeaderMap, Json(b): Json<SignUp>) -> Result<impl IntoResponse> {
     let name = b.name.split_whitespace().collect::<Vec<_>>().join(" ");
     if name.is_empty() || name.chars().count() > 24 || name.chars().any(char::is_control) {
         return Err(bad("Use a name of 1 to 24 characters."));
     }
     if !b.adult {
         return Err(bad("Tong is for people 18 and older."));
+    }
+    if !app.limits.allow(format!("sign-up {}", limits::visitor(&app, &headers, peer)), app.cfg.sign_ups_per_hour) {
+        return Err(too_many("Too many people have joined from your network. Try again in an hour."));
     }
     let token = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
     let id = Uuid::new_v4();
