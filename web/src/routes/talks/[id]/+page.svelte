@@ -7,7 +7,7 @@
 	import Person from '#lib/Person.svelte';
 	import SaveSeat from '#lib/SaveSeat.svelte';
 	import { api, ApiError } from '#lib/api.ts';
-	import { store, sync } from '#lib/store.svelte.ts';
+	import { opened, store, sync } from '#lib/store.svelte.ts';
 	import { clock, spread } from '#lib/time.ts';
 	import type { Fix } from '#lib/types/Fix.ts';
 	import type { Recap } from '#lib/types/Recap.ts';
@@ -31,7 +31,10 @@
 	const spots = $derived(r ? spread(r.fixes.map((f) => (f.at / Math.max(1, r!.length_ms)) * 100), width) : []);
 	const title = $derived(!r ? 'Your talk' : r.fixes.length === 1 ? 'One moment worth another look' : r.fixes.length ? `${['', '', 'Two', 'Three'][r.fixes.length] ?? r.fixes.length} moments worth another look` : r.status === 'working' ? 'Writing your recap' : r.status === 'ready' ? 'Nothing to fix' : 'You made it through');
 
+	/** It can finish while the page is in the background, and then you haven't seen it yet. */
+	const seen = () => { if (r && r.status !== 'working' && !document.hidden) opened(r.call_id); };
 	onMount(() => {
+		seen();
 		let timer: ReturnType<typeof setTimeout>, stop = false;
 		const look = async () => {
 			try {
@@ -43,6 +46,7 @@
 				picked = Math.max(0, fresh.fixes.findIndex((f) => f.moment_id === current));
 				r = fresh;
 				oops = '';
+				seen();
 				if (r.status !== 'working') return void sync();
 			}
 			catch (e) { if (e instanceof ApiError && e.status && e.status < 500) return void (oops = e.message); if (!r) oops = (e as Error).message; }
@@ -53,6 +57,7 @@
 	});
 </script>
 
+<svelte:document onvisibilitychange={seen} />
 <svelte:head><title>{title} · Tong</title></svelte:head>
 
 {#snippet notes()}
