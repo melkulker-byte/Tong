@@ -42,7 +42,7 @@
 	onDestroy(() => clearTimeout(timer));
 </script>
 
-<section class={['wait', { arriving: matched, out: phase === 'wave' }]} aria-label="Waiting for a friend">
+<section class={['wait', { arriving: matched, out: phase === 'wave' }]} aria-label="Waiting for a friend" data-soundstage>
 	<Flight live {matched} bind:paused bind:ready bind:phase {finish} />
 	<div class="vignette"></div>
 	<div class="top">
@@ -55,7 +55,7 @@
 					{#if paused}<Play fill="currentColor" />{:else}<Pause fill="currentColor" />{/if}
 				</button>
 			{/if}
-			<Sound />
+			<Sound cinematic />
 		{/if}
 	</div>
 	<div class="invite">

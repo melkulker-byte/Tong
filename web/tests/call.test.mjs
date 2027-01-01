@@ -49,6 +49,7 @@ before(async () => {
        if (this instanceof GainNode && args[0] === this.context.destination && !window.effects) {
          window.effects = this.gain;
          window.fxContext = this.context;
+         window.fxOutput = this;
          // Keep the node active between one-shots. An idle graph can
          // otherwise report a stale AudioParam.value until the next tap.
          const silence = this.context.createConstantSource();
@@ -135,6 +136,43 @@ test('demo can be paused and cancelled, respects sound, and does not touch real 
  await link(phone, 'Exit demo').tap();
  await expect(button(phone, 'Toggle sound')).toHaveAttribute('aria-pressed','true');
  assert.equal(await phone.evaluate(() => localStorage.getItem('tong-1')), saved);
+});
+
+test('a direct flight starts audio on one gesture, recovers from suspension and respects mute', async () => {
+ const p = await desk.context().newPage();
+ try {
+   await p.goto('/demo?match');
+   const enable = button(p, 'Enable sound');
+   const toggle = button(p, 'Toggle sound');
+   await expect(enable).toHaveAttribute('aria-pressed', 'false');
+   await enable.click();
+   await p.waitForFunction(() => window.fxContext?.state === 'running');
+   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+   // Measure actual samples after the confirmation click ends. A moving
+   // sound icon and a running context alone don't prove the flight is audible.
+   await p.evaluate(() => {
+     window.meter = window.fxContext.createAnalyser();
+     window.fxOutput.connect(window.meter);
+   });
+   await p.waitForFunction(() => {
+     if (window.fxContext.currentTime < .5) return false;
+     const pcm = new Float32Array(window.meter.fftSize);
+     window.meter.getFloatTimeDomainData(pcm);
+     return pcm.some(sample => Math.abs(sample) > .001);
+   });
+   await p.evaluate(() => window.fxContext.suspend());
+   await expect(enable).toBeVisible();
+   await p.locator('.cinema').click({ position: { x: 100, y: 160 } });
+   await p.waitForFunction(() => window.fxContext.state === 'running');
+   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+   await toggle.click();
+   await p.goto('/demo?match');
+   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+   await p.locator('.cinema').click({ position: { x: 100, y: 160 } });
+   assert.equal(await p.evaluate(() => !!window.fxContext), false);
+   await toggle.click();
+   await p.waitForFunction(() => window.fxContext?.state === 'running');
+ } finally { await p.close(); }
 });
 
 test('a phone and a desktop meet, get help, and get a recap that feeds practice', async () => {

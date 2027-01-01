@@ -15,6 +15,9 @@ function read() {
 }
 let enabled = read()
 export const audible = writable(enabled)
+// A direct link into the flight can have sound enabled in preferences
+// without a playback gesture. Track the audio device separately.
+export const playback = writable('idle')
 let ctx, output, quiet = false, last = -1
 const samples = new Map()
 const level = () => enabled && !quiet ? 0.43 : 0
@@ -26,28 +29,39 @@ function adjust() {
   output.gain.setValueAtTime(current, now)
   output.gain.linearRampToValueAtTime(level(), now + (quiet ? 0.008 : 0.018))
 }
+function stateChanged() {
+  if (!ctx) return
+  // Offline renderers own their clock, including the pauses between frames.
+  playback.set(ctx.startRendering ? 'running' : ctx.state)
+  if (ctx.state === 'running' && output.gain.value !== Math.fround(level())) adjust()
+}
+function resume() {
+  if (!enabled || quiet || !ctx || ctx.startRendering) return
+  if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+    ctx.resume().catch(stateChanged)
+  }
+}
 export function unlock() {
   if (!enabled || quiet || !window.AudioContext) return
-  if (!ctx) {
+  if (!ctx || ctx.state === 'closed') {
     try {
+      last = -1
       ctx = new AudioContext({ latencyHint: 'interactive' })
       output = ctx.createGain()
       output.gain.value = level()
       output.connect(ctx.destination)
-      // Mobile browsers can freeze the audio clock while a call owns
-      // the output. Reapply its current target when the device returns.
-      ctx.addEventListener('statechange', () => {
-        if (ctx?.state === 'running' && output.gain.value !== Math.fround(level())) adjust()
-      })
+      ctx.addEventListener('statechange', stateChanged)
+      stateChanged()
     } catch {
       ctx = output = undefined
+      playback.set('blocked')
       return
     }
   }
-  if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
+  resume()
 }
 export function bus() {
-  return level() && ctx ? { ctx, output } : null
+  return level() && ctx && (ctx.state === 'running' || ctx.startRendering) ? { ctx, output } : null
 }
 // LiveKit owns the speakers during a conversation. This graph connects only
 // to the browser output. It has no access to the mic, tracks or recorder.
@@ -99,15 +113,18 @@ export const bell = () => cue('bell')
 
 export function listenToControls() {
   // Waking the hardware can take longer than the press itself on a cold
-  // mobile browser. Begin on contact, play only when the click is accepted.
+  // mobile browser. Touch may only grant activation on release. Leave the
+  // sound control to its own click so unlocking can't turn it into a mute.
   function prime(e) {
-    if (ctx || e.defaultPrevented || !(e.target instanceof Element)) return
-    if (e.target.closest('button:not(:disabled), a[href], summary, input[type=checkbox]')) unlock()
+    if (ctx?.state === 'running' || e.defaultPrevented || !(e.target instanceof Element)) return
+    if (e.target.closest('[data-cue=none], :disabled, [aria-disabled=true]')) return
+    if (e.target.closest('button, a[href], summary, input[type=checkbox], [data-soundstage]')) unlock()
   }
   function press(e) {
     if (e.defaultPrevented || !(e.target instanceof Element)) return
     const target = e.target.closest('button, a[href], summary, input[type=checkbox]')
-    if (!target || target.matches(':disabled, [aria-disabled=true], [data-cue=none]')) return
+    if (!target) return prime(e)
+    if (target.matches(':disabled, [aria-disabled=true], [data-cue=none]')) return
     unlock()
     const name = target.dataset.cue
     if (name === 'unlock') return
@@ -121,12 +138,21 @@ export function listenToControls() {
   function sync(e) {
     if (e.key === KEY) apply(read())
   }
+  function back() {
+    if (!document.hidden) resume()
+  }
   document.addEventListener('pointerdown', prime, true)
+  document.addEventListener('pointerup', prime, true)
   document.addEventListener('click', press, true)
+  document.addEventListener('visibilitychange', back)
+  window.addEventListener('pageshow', back)
   window.addEventListener('storage', sync)
   return () => {
     document.removeEventListener('pointerdown', prime, true)
+    document.removeEventListener('pointerup', prime, true)
     document.removeEventListener('click', press, true)
+    document.removeEventListener('visibilitychange', back)
+    window.removeEventListener('pageshow', back)
     window.removeEventListener('storage', sync)
   }
 }

@@ -30,7 +30,7 @@
 </script>
 
 <section class={['cinema', { out: phase === 'wave', landing: $arriving }]}
-  inert={$arriving} aria-label="Matchmaking">
+  inert={$arriving} aria-label="Matchmaking" data-soundstage>
   <Flight matched={found} bind:paused bind:ready bind:phase cover={() => go('Lobby', true)} reveal={reveal.set} {finish} />
   <div class="fade"></div>
   <div class="hud between">
@@ -44,7 +44,7 @@
           {#if paused}<Play size={17} fill="currentColor" />{:else}<Pause size={17} fill="currentColor" />{/if}
         </button>
       {/if}
-      <Sound />
+      <Sound cinematic />
     </div>
   </div>
   <div class="status column">

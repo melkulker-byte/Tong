@@ -277,11 +277,13 @@ function score({ ctx, output }) {
 }
 
 export function soundscape() {
-  let instance
+  let instance, context
   function start() {
-    if (instance) return instance
+    if (instance && context.state !== 'closed') return instance
     const active = bus()
-    if (active?.ctx.createStereoPanner) instance = score(active)
+    if (!active?.ctx.createStereoPanner) return
+    context = active.ctx
+    instance = score(active)
     return instance
   }
   return {
