@@ -1,6 +1,6 @@
 # Tong
 
-Learn Spanish by talking. Two friends meet on a video call with something to sort out. Once it’s settled, one more thing upsets the plan. When you get stuck, **Help me** gives you a hint, then a start, then the full line. Afterwards you get up to three moments worth another look, and those come back in solo practice until you say them in a call without help.
+Learn Spanish by talking. Two friends meet on a video call with something to sort out. Once it’s settled, one more thing upsets the plan. When you get stuck, **Help me** gives you a hint, then a start, then the full line. Afterwards you get up to three moments worth another look, and those come back in solo practice until you say them in a call without help. **Warm up first** runs through a conversation’s lines before you sit down.
 
 [PLAN.md](PLAN.md) is the long-term plan and [STACK.md](STACK.md) explains the technology.
 

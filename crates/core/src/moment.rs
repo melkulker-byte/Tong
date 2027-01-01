@@ -81,7 +81,11 @@ impl Moment {
         self.closed_at.is_none() && self.review.due_at <= now
     }
 
+    /// A miss reopens a closed moment: saying it once in a call didn't make it stick.
     pub fn answer(&mut self, outcome: Outcome, now: i64) {
+        if outcome == Outcome::Missed {
+            self.closed_at = None;
+        }
         self.review = review(&self.review, outcome, now);
     }
 
@@ -145,6 +149,18 @@ mod tests {
         assert_eq!((m.review.step, m.review.due_at), (1, r.due_at + DAY));
         m.answer(Outcome::Missed, r.due_at + 1);
         assert_eq!(m.review.step, 0, "a miss always counts, even early");
+    }
+
+    #[test]
+    fn only_a_miss_reopens_a_closed_moment() {
+        let mut m = moment();
+        m.closed_at = Some(DAY);
+        m.answer(Outcome::Knew, 2 * DAY);
+        m.answer(Outcome::WithHelp, 2 * DAY);
+        assert_eq!(m.closed_at, Some(DAY));
+        m.answer(Outcome::Missed, 2 * DAY);
+        assert_eq!(m.closed_at, None);
+        assert!(!m.is_due(2 * DAY) && m.is_due(2 * DAY + 10 * MINUTE));
     }
 
     #[test]

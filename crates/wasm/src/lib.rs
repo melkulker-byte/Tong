@@ -1,6 +1,6 @@
 //! The same rules as the server, for the browser. JSON in, JSON out.
 
-use tong_core::{content, grade, moment};
+use tong_core::{content, grade, moment, text};
 use wasm_bindgen::prelude::*;
 
 fn js<T: serde::Serialize>(v: &T) -> String {
@@ -23,6 +23,12 @@ pub fn missions() -> String {
 #[wasm_bindgen]
 pub fn grade(exercise: &str, answer: &str) -> Result<String, JsError> {
     Ok(js(&grade::grade(&from(exercise)?, answer)))
+}
+
+/// A phrase without its accents, case or punctuation, to tell when two are the same.
+#[wasm_bindgen]
+pub fn words(phrase: &str) -> String {
+    text::words(phrase).join(" ")
 }
 
 /// The moment a missed situation turns into, before the server has heard about it.

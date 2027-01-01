@@ -76,6 +76,10 @@ static SITUATIONS: LazyLock<Vec<Situation>> =
     LazyLock::new(|| serde_json::from_str(include_str!("../content/situations.json")).expect("situations.json"));
 static MISSIONS: LazyLock<Vec<Mission>> =
     LazyLock::new(|| serde_json::from_str(include_str!("../content/missions.json")).expect("missions.json"));
+/// Each mission's goals as situations, for warming up before a call. Twists stay out: they're a surprise.
+static GOALS: LazyLock<Vec<Situation>> = LazyLock::new(|| {
+    MISSIONS.iter().flat_map(|m| m.goals.iter().map(|g| Situation { id: format!("{}/{}", m.id, g.id), level: 1, exercise: g.help.clone() })).collect()
+});
 
 pub fn situations() -> &'static [Situation] {
     &SITUATIONS
@@ -83,8 +87,9 @@ pub fn situations() -> &'static [Situation] {
 pub fn missions() -> &'static [Mission] {
     &MISSIONS
 }
+/// Also finds a mission's goal, as `friday-dinner/day`.
 pub fn situation(id: &str) -> Option<&'static Situation> {
-    SITUATIONS.iter().find(|s| s.id == id)
+    SITUATIONS.iter().chain(GOALS.iter()).find(|s| s.id == id)
 }
 pub fn mission(id: &str) -> Option<&'static Mission> {
     MISSIONS.iter().find(|m| m.id == id)
@@ -117,6 +122,27 @@ mod tests {
                     assert_eq!(grade(x, &phrase.join(" ")).verdict, Verdict::Right, "{}", phrase.join(" "));
                 }
             }
+        }
+    }
+
+    #[test]
+    fn goals_are_found_but_not_dealt() {
+        assert_eq!(situations().len(), 12);
+        assert!(situations().iter().all(|s| !s.id.contains('/')));
+        for m in missions() {
+            assert_eq!(m.goals.len(), 3, "{}", m.id);
+            for g in &m.goals {
+                let id = format!("{}/{}", m.id, g.id);
+                let s = situation(&id).unwrap();
+                assert_eq!((&s.id, &s.exercise), (&id, &g.help));
+            }
+            for t in &m.twists {
+                assert!(situation(&format!("{}/{}", m.id, t.id)).is_none(), "{} is a surprise", t.id);
+            }
+        }
+        assert_eq!(situation("seat-outside").unwrap().id, "seat-outside");
+        for id in ["", "/", "day", "friday-dinner", "friday-dinner/", "friday-dinner/nope", "nope/day", "friday-dinner/day/"] {
+            assert!(situation(id).is_none(), "{id}");
         }
     }
 

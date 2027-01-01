@@ -229,6 +229,7 @@
 			<label class="check"><input type="checkbox" checked={record} disabled={sitting} onchange={(e) => agree(e.currentTarget.checked)} /><span><b>Record our voices for a recap</b>Only if you both say yes. Services we rent turn it into text and don’t keep it. We delete the audio once the recap is written.</span></label>
 			{#if oops}<p class="oops" role="alert">{oops}</p>{/if}
 			<button class="cta" data-haptic="press" disabled={sitting || looking || changing || cameraBusy || !audio} onclick={sit}>{sitting ? 'Taking your seat' : 'Take your seat'}</button>
+			<a class="first" href="/practice?for={mission.id}&seat={invite.code}">Warm up first</a>
 		</div>
 	</div>
 {:else if call.state === 'leaving' || call.state === 'over'}
@@ -326,6 +327,8 @@
 	.set, .before { align-self: center; }
 	.set { width: 100%; margin: auto; }
 	.set > p:not(.oops) { color: var(--pale); }
+	.first { justify-self: center; display: inline-flex; align-items: center; min-height: 44px; margin-top: -8px; padding: 0 16px; font-weight: 545; font-size: 16px; color: var(--pale); }
+	@media (hover: hover) { .first:hover { color: var(--cream); } }
 
 	.film { position: relative; height: 100dvh; overflow: hidden; background: radial-gradient(ellipse at 50% 34%, #533424, #241d19 65%, #171311); }
 	.mid { position: absolute; z-index: 3; inset: 30% 18px auto; display: grid; gap: 12px; justify-items: center; text-align: center; }

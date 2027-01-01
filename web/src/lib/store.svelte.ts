@@ -28,6 +28,11 @@ addEventListener('storage', (e) => { if (e.key === KEY) Object.assign(store, rea
 
 const tz = () => -new Date().getTimezoneOffset();
 
+/** The moment for this phrase, whichever call or exercise it came from. */
+export function saved(better: string): Moment | undefined {
+	const words = core.words(better);
+	return store.moments.find((m) => core.words(m.better) === words);
+}
 export function miss(situation_id: string): Moment {
 	const id = crypto.randomUUID(), at = Date.now(), m = core.missed(id, situation_id, at);
 	change((s) => { s.missed.push({ id, situation_id, at }); s.moments.unshift(m); });
@@ -35,7 +40,7 @@ export function miss(situation_id: string): Moment {
 }
 /** Answering a situation right the first time leaves no moment behind, but still counts as practice today. */
 export function knew(situation_id: string) {
-	change((s) => { s.known.push(situation_id); s.reviews.push({ id: crypto.randomUUID(), moment_id: crypto.randomUUID(), outcome: 'knew', at: Date.now() }); });
+	change((s) => { if (!s.known.includes(situation_id)) s.known.push(situation_id); s.reviews.push({ id: crypto.randomUUID(), moment_id: crypto.randomUUID(), outcome: 'knew', at: Date.now() }); });
 }
 export function review(m: Moment, outcome: Outcome): Moment {
 	const at = Date.now(), next = core.answer(m, outcome, at);
