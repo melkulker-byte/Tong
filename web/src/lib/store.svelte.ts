@@ -9,12 +9,17 @@ import type { Recap } from './types/Recap.ts';
 import type { ReviewEvent } from './types/ReviewEvent.ts';
 import type { SyncResponse } from './types/SyncResponse.ts';
 
-type Saved = { me: Me | null; moments: Moment[]; known: string[]; missed: MissedSituation[]; reviews: ReviewEvent[]; recaps: Recap[] };
+type Saved = { me: Me | null; moments: Moment[]; known: string[]; missed: MissedSituation[]; reviews: ReviewEvent[]; recaps: Recap[]; opened: string[] };
 const KEY = 'tong-1';
-const empty = (): Saved => ({ me: null, moments: [], known: [], missed: [], reviews: [], recaps: [] });
+const empty = (): Saved => ({ me: null, moments: [], known: [], missed: [], reviews: [], recaps: [], opened: [] });
 
 function read(): Saved {
-	try { return { ...empty(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return empty(); }
+	try {
+		const was: Partial<Saved> = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+		// Recaps that were here before Home kept track aren't news, unless they're still being written.
+		const opened = (was.recaps ?? []).filter((r) => r.status !== 'working').map((r) => r.call_id);
+		return { ...empty(), opened, ...was };
+	} catch { return empty(); }
 }
 
 export const store = $state<Saved>(read());
@@ -47,6 +52,10 @@ export function review(m: Moment, outcome: Outcome): Moment {
 	change((s) => { s.moments = s.moments.map((x) => (x.id === m.id ? next : x)); s.reviews.push({ id: crypto.randomUUID(), moment_id: m.id, outcome, at }); });
 	return next;
 }
+/** You've seen this recap on this device, so Home stops offering it. */
+export function opened(call_id: string) {
+	if (!store.opened.includes(call_id)) change((s) => { s.opened.push(call_id); });
+}
 
 let running: Promise<void> | null = null;
 export const sync = () => (running ??= push().finally(() => { running = null; }));
@@ -73,7 +82,8 @@ async function push() {
 
 export async function signUp(name: string, adult: boolean) {
 	const { id, name: saved } = await api<{ id: string; name: string }>('POST', '/players', { name, adult, tz: tz() });
-	change((s) => { s.me = { id, name: saved, streak: 0, week: [], spoken_ms: 0 }; });
+	// Whoever used this device before may have had the same talk.
+	change((s) => { s.me = { id, name: saved, streak: 0, week: [], spoken_ms: 0 }; s.recaps = []; s.opened = []; });
 	await sync();
 }
 export async function deleteMe() {
