@@ -17,5 +17,6 @@ export async function load({ fetch }: { fetch: typeof globalThis.fetch }) {
 	missions = JSON.parse(wasm.missions());
 }
 export const grade = (x: Exercise, answer: string): Grade => JSON.parse(wasm.grade(JSON.stringify(x), answer));
+export const words = (phrase: string): string => wasm.words(phrase);
 export const missed = (id: string, situation: string, now: number): Moment => JSON.parse(wasm.missed(id, situation, now));
 export const answer = (m: Moment, o: Outcome, now: number): Moment => JSON.parse(wasm.answer(JSON.stringify(m), JSON.stringify(o), now));
