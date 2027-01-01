@@ -30,11 +30,22 @@ wire! {
         pub reviews: Vec<ReviewEvent>,
     }
     pub struct SyncResponse { pub me: Me, pub moments: Vec<Moment> }
-    pub struct Invite { pub code: String, pub mission_id: String, pub host: String, pub mine: bool, pub open: bool }
+    pub struct Invite {
+        pub code: String,
+        pub mission_id: String,
+        pub host: String,
+        pub mine: bool,
+        pub open: bool,
+        /// Who took the other seat. Only the host is told.
+        pub guest: Option<String>,
+        /// Is the other person sitting in the booth right now?
+        pub here: bool,
+    }
     pub struct Seat { pub call_id: Uuid, pub mission_id: String, pub url: String, pub token: String }
     pub struct Person { pub id: Uuid, pub name: String, pub here: bool, pub record: bool }
     /// Everything about a call that both people should see the same way.
     pub struct Live {
+        pub mission_id: String,
         pub people: Vec<Person>,
         pub goals: Vec<String>,
         /// The id of the surprise, once every goal is ticked.

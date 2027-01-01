@@ -6,7 +6,7 @@ use serde_json::json;
 use sqlx::types::Json as Db;
 use std::{io::SeekFrom, path::PathBuf, time::Duration};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
-use tong_core::{api::{Help, Invite, Seat}, content::{self, Exercise, Goal}, moment::{Moment, Outcome, Source}, text};
+use tong_core::{api::{Help, Invite, Seat}, content::{self, Exercise, Goal, Mission}, moment::{Moment, Outcome, Source}, text};
 use uuid::Uuid;
 
 /// 16 kHz, 16-bit mono.
@@ -15,6 +15,8 @@ pub const BYTES_PER_MS: i64 = 32;
 const CALLS_EACH: i64 = 20;
 /// Help written by the models, per person and hour. After that it's the hint we already have.
 const LIVE_HELPS: usize = 30;
+const NO_MISSION: Error = Error::Refused(StatusCode::UNPROCESSABLE_ENTITY, "Pick one of the missions.");
+const ENDED: Error = Error::Refused(StatusCode::GONE, "This call has ended.");
 
 #[derive(Clone, sqlx::FromRow)]
 pub struct Call {
@@ -67,11 +69,35 @@ pub fn audio_path(app: &App, call: Uuid, player: Uuid) -> PathBuf {
 
 #[derive(serde::Deserialize)]
 pub struct Create {
-    mission_id: String,
+    /// Left out by Invite, which picks one. A page from before that sends its own.
+    mission_id: Option<String>,
+}
+
+/// A booth this player already has a link to: first one where a friend is sitting, then one whose link nobody has used.
+async fn unused(app: &App, me: Uuid) -> Result<Option<Call>> {
+    let calls: Vec<Call> = sqlx::query_as("SELECT * FROM calls WHERE host = $1 AND started_at IS NULL AND ended_at IS NULL AND created_at > $2 ORDER BY created_at DESC")
+        .bind(me).bind(now() - limits::DAY).fetch_all(&app.db).await?;
+    let waiting = calls.iter().find(|c| c.guest.is_some_and(|g| app.hub.here(c.id, g)));
+    let Some(c) = waiting.or_else(|| calls.iter().find(|c| c.guest.is_none())) else { return Ok(None) };
+    // Its day starts over, so the link doesn't close soon after it's sent. A yes to recording from an earlier visit doesn't carry over.
+    sqlx::query("UPDATE calls SET created_at = $2, host_records = host_records AND $3 WHERE id = $1").bind(c.id).bind(now()).bind(app.hub.here(c.id, me)).execute(&app.db).await?;
+    Ok(Some(c.clone()))
+}
+
+/// The conversation this player did least recently, on either side of the table.
+async fn least_recent(app: &App, me: Uuid) -> Result<&'static Mission> {
+    let done: Vec<(String, i64)> = sqlx::query_as("SELECT mission_id, max(started_at) FROM calls WHERE (host = $1 OR guest = $1) AND started_at IS NOT NULL GROUP BY mission_id").bind(me).fetch_all(&app.db).await?;
+    Ok(content::next_mission(&done.into_iter().collect()))
 }
 
 pub async fn create(State(app): State<App>, me: Player, Json(b): Json<Create>) -> Result<Json<Invite>> {
-    let m = content::mission(&b.mission_id).ok_or(bad("Pick one of the missions."))?;
+    let m = match &b.mission_id {
+        Some(id) => content::mission(id).ok_or(NO_MISSION)?,
+        None => match unused(&app, me.id).await? {
+            Some(c) => return Ok(Json(describe(&app, c, Some(me.id)).await?)),
+            None => least_recent(&app, me.id).await?,
+        },
+    };
     let (mine, all): (i64, i64) = sqlx::query_as("SELECT count(*) FILTER (WHERE host = $1), count(*) FROM calls WHERE created_at > $2").bind(me.id).bind(now() - limits::DAY).fetch_one(&app.db).await?;
     if mine >= CALLS_EACH {
         return Err(too_many("That’s a lot of invites for one day. Try again tomorrow."));
@@ -85,15 +111,49 @@ pub async fn create(State(app): State<App>, me: Player, Json(b): Json<Create>) -
     let code: String = rand::random::<[u8; 12]>().iter().map(|b| LETTERS[(b % 31) as usize] as char).collect();
     sqlx::query("INSERT INTO calls (id, code, mission_id, host, created_at) VALUES ($1, $2, $3, $4, $5)")
         .bind(Uuid::new_v4()).bind(&code).bind(&m.id).bind(me.id).bind(now()).execute(&app.db).await?;
-    Ok(Json(Invite { code, mission_id: m.id.clone(), host: me.name, mine: true, open: true }))
+    Ok(Json(Invite { code, mission_id: m.id.clone(), host: me.name, mine: true, open: true, guest: None, here: false }))
+}
+
+async fn describe(app: &App, c: Call, me: Option<Uuid>) -> Result<Invite> {
+    let name = async |id: Option<Uuid>| sqlx::query_scalar::<_, String>("SELECT name FROM players WHERE id = $1").bind(id).fetch_optional(&app.db).await;
+    let host = name(c.host).await?.ok_or(Error::NotFound)?;
+    let mine = c.host == me;
+    let seated = mine || (me.is_some() && c.guest == me);
+    Ok(Invite {
+        host, mine,
+        open: c.ended_at.is_none() && (seated || c.guest.is_none()),
+        guest: if mine { name(c.guest).await? } else { None },
+        here: (if mine { c.guest } else { c.host }).is_some_and(|other| app.hub.here(c.id, other)),
+        code: c.code, mission_id: c.mission_id,
+    })
 }
 
 pub async fn invite(State(app): State<App>, me: Option<OptionalPlayer>, Path(code): Path<String>) -> Result<Json<Invite>> {
-    let me = me.map(|p| p.0.id);
     let c = by_code(&app, &code).await?;
-    let host: Option<String> = sqlx::query_scalar("SELECT name FROM players WHERE id = $1").bind(c.host).fetch_optional(&app.db).await?;
-    let seated = me.is_some() && (c.host == me || c.guest == me);
-    Ok(Json(Invite { host: host.ok_or(Error::NotFound)?, mine: c.host.is_some() && c.host == me, open: c.ended_at.is_none() && (seated || c.guest.is_none()), code: c.code, mission_id: c.mission_id }))
+    Ok(Json(describe(&app, c, me.map(|p| p.0.id)).await?))
+}
+
+#[derive(serde::Deserialize)]
+pub struct Change {
+    mission_id: String,
+}
+
+/// Only the host can change the conversation, and only until a friend takes the other seat.
+pub async fn change(State(app): State<App>, me: Player, Path(code): Path<String>, Json(b): Json<Change>) -> Result<Json<Invite>> {
+    let c = mine(&app, &code, me.id).await?;
+    if c.host != Some(me.id) {
+        return Err(Error::Refused(StatusCode::FORBIDDEN, "Only the person who invited you can change the conversation."));
+    }
+    let m = content::mission(&b.mission_id).ok_or(NO_MISSION)?;
+    if c.ended_at.is_some() {
+        return Err(ENDED);
+    }
+    // Checked and changed in one step, so it can't change under someone who is just sitting down.
+    let changed: Option<Call> = sqlx::query_as("UPDATE calls SET mission_id = $2, goals = '[]' WHERE id = $1 AND guest IS NULL AND started_at IS NULL AND ended_at IS NULL RETURNING *")
+        .bind(c.id).bind(&m.id).fetch_optional(&app.db).await?;
+    let c = changed.ok_or(Error::Refused(StatusCode::CONFLICT, "Your friend has taken their seat, so the conversation is set."))?;
+    app.hub.changed(c.id);
+    Ok(Json(describe(&app, c, Some(me.id)).await?))
 }
 
 pub struct OptionalPlayer(Player);
@@ -139,17 +199,19 @@ async fn close_room(app: App, room: Uuid) {
 }
 
 pub async fn join(State(app): State<App>, me: Player, Path(code): Path<String>) -> Result<Json<Seat>> {
-    let c = by_code(&app, &code).await?;
+    let mut c = by_code(&app, &code).await?;
     if c.ended_at.is_some() {
-        return Err(Error::Refused(StatusCode::GONE, "This call has ended."));
+        return Err(ENDED);
     }
     if c.host != Some(me.id) && c.guest != Some(me.id) {
         let taken = Error::Refused(StatusCode::CONFLICT, "This seat is taken.");
         let blocked: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM blocks WHERE (blocker = $1 AND blocked = $2) OR (blocker = $2 AND blocked = $1))").bind(me.id).bind(c.host).fetch_one(&app.db).await?;
         // Someone who was blocked sees the same message as anyone else.
-        if blocked || sqlx::query("UPDATE calls SET guest = $2 WHERE id = $1 AND guest IS NULL AND host IS NOT NULL").bind(c.id).bind(me.id).execute(&app.db).await?.rows_affected() == 0 {
+        if blocked {
             return Err(taken);
         }
+        // Read back, because the host may have just changed the conversation.
+        c = sqlx::query_as("UPDATE calls SET guest = $2 WHERE id = $1 AND guest IS NULL AND host IS NOT NULL RETURNING *").bind(c.id).bind(me.id).fetch_optional(&app.db).await?.ok_or(taken)?;
         app.hub.changed(c.id);
     }
     Ok(Json(Seat { call_id: c.id, mission_id: c.mission_id, url: app.cfg.livekit_url.clone(), token: seat_token(&app, &me, c.id) }))

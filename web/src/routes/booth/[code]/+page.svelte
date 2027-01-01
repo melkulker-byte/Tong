@@ -3,9 +3,11 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createLocalAudioTrack, createLocalVideoTrack, VideoPresets, type LocalAudioTrack, type LocalVideoTrack } from 'livekit-client';
+	import Conversation from '#lib/Conversation.svelte';
 	import Goals from '#lib/Goals.svelte';
 	import Hello from '#lib/Hello.svelte';
 	import Icon from '#lib/Icon.svelte';
+	import SendLink from '#lib/SendLink.svelte';
 	import { api, ApiError } from '#lib/api.ts';
 	import { Call } from '#lib/call.svelte.ts';
 	import { missions } from '#lib/core.ts';
@@ -20,7 +22,9 @@
 
 	const code = page.params.code!;
 	let invite = $state<Invite | null>(null), oops = $state(''), gone = $state(false);
-	const mission = $derived(missions.find((m) => m.id === invite?.mission_id));
+	const mission = $derived(missions.find((m) => m.id === (call?.live?.mission_id ?? invite?.mission_id)));
+	/** The host's link still needs someone, so they can send it and change the conversation. */
+	const empty = $derived(!!invite?.mine && !invite.guest);
 
 	/* before the call */
 	let video = $state.raw<LocalVideoTrack | null>(null), audio = $state.raw<LocalAudioTrack | null>(null);
@@ -51,6 +55,44 @@
 	const minutes = $derived(live?.started_at && live.ends_at ? Math.ceil((live.ends_at - live.started_at - time) / 60_000) : 99);
 	const lines = $derived(help ? [{ kind: 'Hint', text: help.hints[0]!, es: false }, { kind: 'Start with', text: help.hints[1]!, es: true }, { kind: 'Full line', text: help.better, es: true }] : []);
 
+	/** Nobody has a live connection before they sit down, so this asks again every few seconds. */
+	let edits = 0;
+	async function refresh() {
+		if (gone || sitting || call) return;
+		const before = edits;
+		try {
+			const i = await api<Invite>('GET', `/calls/${code}`);
+			// Sitting down or changing the conversation in the meantime makes this answer old.
+			if (disposed || sitting || call || before !== edits) return;
+			if (!invite) oops = '';
+			invite = i;
+			if (!i.open) close();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) close();
+			else if (!invite) oops = (e as Error).message;
+		}
+	}
+	function close() {
+		gone = true;
+		audio?.stop();
+		video?.stop();
+		audio = video = null;
+	}
+	async function change(mission_id: string) {
+		edits++;
+		oops = '';
+		try { invite = await api<Invite>('PUT', `/calls/${code}/mission`, { mission_id }); }
+		catch (e) { oops = (e as Error).message; }
+		edits++;
+	}
+	const allowed = () => Promise.all((['microphone', 'camera'] as const).map((name) => navigator.permissions.query({ name })))
+		.then((all) => all.every((p) => p.state === 'granted')).catch(() => false);
+	/** The browser's question can cover the whole screen, so someone with a link to send gets to do that first. */
+	async function arrive() {
+		if (empty && !(await allowed())) return;
+		if (!checked) void look();
+	}
+
 	async function camera() {
 		if (cameraBusy || sitting || disposed) return;
 		cameraBusy = true;
@@ -58,7 +100,7 @@
 		else {
 			try {
 				const t = await createLocalVideoTrack({ resolution: VideoPresets.h720.resolution });
-				if (disposed) t.stop();
+				if (disposed || gone) t.stop();
 				else { video = t; oops = ''; }
 			} catch { oops = 'Your camera isn’t available. You can still join with just your voice.'; }
 		}
@@ -70,7 +112,7 @@
 		blocked = '';
 		try {
 			const t = await createLocalAudioTrack({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
-			if (disposed) { t.stop(); return; }
+			if (disposed || gone) { t.stop(); return; }
 			audio = t;
 			micOff = false;
 			if (!video) await camera();
@@ -150,7 +192,7 @@
 		untrack(() => { const c = call!; void sync(); void goto(c.live?.started_at ? `/talks/${c.id}` : '/', { replace: true }); });
 	});
 	// Sync replaces the profile on visibility changes. Never re-prompt for media.
-	$effect(() => { if (store.me && invite?.open && !call && !checked) untrack(look); });
+	$effect(() => { if (store.me && invite?.open && !call && !checked) untrack(arrive); });
 	$effect(() => {
 		// Only a genuinely waiting seat gets a flight. Someone rejoining an
 		// already-started conversation goes directly to their partner.
@@ -168,12 +210,14 @@
 	});
 
 	onMount(() => {
-		api<Invite>('GET', `/calls/${code}`).then((i) => { invite = i; gone = !i.open; }).catch((e) => { if (e instanceof ApiError && e.status === 404) gone = true; else oops = (e as Error).message; });
+		void refresh();
+		const ask = setInterval(() => { if (!document.hidden) void refresh(); }, 3000);
 		const cancelWarm = warmDiner($audible);
 		const t = setInterval(() => { time = call?.elapsed() ?? 0; }, 1000);
 		return () => {
 			disposed = true;
 			cancelWarm();
+			clearInterval(ask);
 			clearInterval(t);
 			audio?.stop();
 			video?.stop();
@@ -208,7 +252,7 @@
 {:else if !invite || !mission}
 	<div class="page"><h1>Finding your booth</h1>{#if oops}<p class="oops" role="alert">{oops}</p><button class="ghost" onclick={() => location.reload()}>Try again</button>{/if}</div>
 {:else if !store.me}
-	<div class="page welcome"><Hello title="{invite.host} saved you a seat" button="Sit down" /><p>You’ll talk in Spanish, with help when you get stuck. No account needed.</p></div>
+	<div class="page welcome"><Hello title="{invite.host} saved you a seat" button="Sit down" /><p>{invite.here ? `${invite.host} is here.` : `${invite.host} isn’t here yet, but you can sit down and wait.`} You’ll talk in Spanish, with help when you get stuck. No account needed.</p></div>
 {:else if !call}
 	<div class="before">
 		<div class="mirror">
@@ -220,15 +264,20 @@
 					<button class="circle" disabled={changing || sitting} aria-label="Mute microphone" aria-pressed={micOff} title={micOff ? 'Unmute' : 'Mute'} onclick={mute}><Icon name={micOff ? 'micoff' : 'mic'} /></button>
 					<button class="circle" disabled={cameraBusy || sitting} aria-label="Turn camera off" aria-pressed={!video} title={video ? 'Turn camera off' : 'Turn camera on'} onclick={camera}><Icon name={video ? 'cam' : 'camoff'} /></button>
 				</div>
+			{:else if !looking && !blocked}
+				<div class="preflight"><button class="ghost" onclick={look}><Icon name="cam" />Check your camera</button></div>
 			{/if}
 		</div>
 		<div class="set">
-			<h1>{mission.title}</h1>
-			<p>{invite.mine ? mission.brief : `With ${invite.host}. ${mission.brief}`}</p>
+			<Conversation {mission} intro={invite.mine ? '' : `With ${invite.host}. `} disabled={sitting} change={empty ? change : undefined} />
+			<p class="who" role="status">{#if invite.guest}{invite.guest} {invite.here ? 'is here.' : 'has the other seat.'}{:else if !invite.mine}{invite.host} {invite.here ? 'is here.' : 'isn’t here yet. You can sit down and wait.'}{/if}</p>
 			{#if blocked}<p class="oops" role="alert">{blocked}</p><button class="ghost" onclick={look}>Try again</button>{/if}
 			<label class="check"><input type="checkbox" checked={record} disabled={sitting} onchange={(e) => agree(e.currentTarget.checked)} /><span><b>Record our voices for a recap</b>Only if you both say yes. Services we rent turn it into text and don’t keep it. We delete the audio once the recap is written.</span></label>
 			{#if oops}<p class="oops" role="alert">{oops}</p>{/if}
-			<button class="cta" data-haptic="press" disabled={sitting || looking || changing || cameraBusy || !audio} onclick={sit}>{sitting ? 'Taking your seat' : 'Take your seat'}</button>
+			<div class={['go', { both: empty }]}>
+				{#if empty}<SendLink code={invite.code} sent={() => { if (!checked) void look(); }} />{/if}
+				<button class={empty ? 'ghost' : 'cta'} data-haptic="press" disabled={sitting || looking || changing || cameraBusy || !audio} onclick={sit}>{sitting ? 'Taking your seat' : 'Take your seat'}</button>
+			</div>
 			<a class="first" href="/practice?for={mission.id}&seat={invite.code}">Warm up first</a>
 		</div>
 	</div>
@@ -316,17 +365,23 @@
 	.mirror video, .selfcam video { transform: scaleX(-1); }
 	video.off { visibility: hidden; }
 	.set { display: grid; max-width: 570px; gap: 18px; padding: 24px 22px max(20px, env(safe-area-inset-bottom)); }
-	.set h1 { font-size: clamp(36px, 9vw, 54px); }
 	.exit { position: absolute; z-index: 8; top: max(14px,env(safe-area-inset-top)); right: max(18px,env(safe-area-inset-right)); background: #1a1612cf; box-shadow: inset 0 0 0 1px #fff2; }
 	.preflight { display: flex; gap: 10px; position: absolute; bottom: 20px; inset-inline: 0; justify-content: center; }
 	.preflight .circle { width: 50px; height: 50px; background: #1a1612cf; box-shadow: inset 0 0 0 1px #fff2; }
 	.preflight .circle[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
+	.preflight .ghost { background: #1a1612cf; box-shadow: inset 0 0 0 1px #fff2; }
 	.set .check { align-items: start; }
 	.set .check b { margin-bottom: 4px; }
 	.set .check input { margin-top: 1px; }
 	.set, .before { align-self: center; }
 	.set { width: 100%; margin: auto; }
-	.set > p:not(.oops) { color: var(--pale); }
+	.who { color: var(--lamp); font-weight: 600; }
+	.who:empty { display: none; }
+	.go { display: grid; gap: 10px; align-items: end; }
+	.both { grid-template-columns: 1fr 1fr; }
+	.both > :global(button) { min-height: 58px; padding-inline: 10px; }
+	.both:has(:global(label)) { grid-template-columns: 1fr; }
+	.both > :global(label) { width: 100%; }
 	.first { justify-self: center; display: inline-flex; align-items: center; min-height: 44px; margin-top: -8px; padding: 0 16px; font-weight: 545; font-size: 16px; color: var(--pale); }
 	@media (hover: hover) { .first:hover { color: var(--cream); } }
 
@@ -420,6 +475,7 @@
 		.low { padding-inline: 12px; }
 	}
 	@media (max-width: 350px) {
+		.both > :global(button) { gap: 6px; padding-inline: 6px; font-size: 15px; }
 		.ctl .res :global(svg) { display: none; }
 		.ctl button { height: 46px; }
 		.low { padding-inline: 8px; }
@@ -441,8 +497,7 @@
 	}
 	@media (max-height: 510px) and (min-width: 540px) {
 		.before { grid-template: 1fr / 1fr 1.3fr; }
-		.set { padding-top: 46px; }
-		.before h1 { font-size: 27px; }
+		.set { padding-top: 62px; }
 		.before .cta { min-height: 45px; }
 		.before .initial { width: 128px; font-size: 72px; }
 		.low { padding: 0 14px 10px; }

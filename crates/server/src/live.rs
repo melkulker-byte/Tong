@@ -76,7 +76,7 @@ async fn snapshot(app: &App, call: Uuid) -> Result<Live> {
     let (twist, recording) = (c.twist().map(|t| t.id.clone()), c.recording());
     // The twist is saved with the goals, but it isn't one of the three.
     let (done, goals): (Vec<_>, Vec<_>) = c.goals.0.into_iter().partition(|id| content::mission(&c.mission_id).is_some_and(|m| m.twist(c.id).id == *id));
-    Ok(Live { people, recording, goals, twist, twist_done: !done.is_empty(), ends_at: c.started_at.map(|s| s + app.cfg.longest_call), started_at: c.started_at, ended: c.ended_at.is_some(), now: now() })
+    Ok(Live { mission_id: c.mission_id, people, recording, goals, twist, twist_done: !done.is_empty(), ends_at: c.started_at.map(|s| s + app.cfg.longest_call), started_at: c.started_at, ended: c.ended_at.is_some(), now: now() })
 }
 
 #[derive(serde::Deserialize)]

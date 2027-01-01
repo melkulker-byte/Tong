@@ -8,7 +8,7 @@ const open = async (wav, name) => {
   return { b, p, name: name_, tap: n => p.getByRole('button', { name: n }).click() };
 };
 const [a, b] = await Promise.all([open(process.argv[2], 'Theo'), open(process.argv[3], 'Ana')]);
-await a.p.goto('/invite'); await a.name(); await a.tap('Continue'); await a.tap(/Friday dinner/);
+await a.p.goto('/invite'); await a.name(); await a.tap('Continue');
 await a.p.getByLabel(/Record our voices/).check(); await a.tap('Take your seat'); await a.p.getByText('Save them a seat').waitFor();
 await b.p.goto(a.p.url()); await b.name(); await b.tap('Sit down'); await b.p.getByLabel(/Record our voices/).check(); await b.tap('Take your seat');
 await b.p.getByRole('button', { name: 'Recording' }).waitFor();

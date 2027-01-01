@@ -8,9 +8,9 @@ import { say, sleep, start } from './server.mjs';
 
 const PORT = 8099, API = `http://127.0.0.1:${PORT}/api`;
 const uuid = () => crypto.randomUUID();
-let ai, audioDir, stop;
+let ai, audioDir, sql, stop;
 before(async () => {
-  ({ ai, audioDir, stop } = await start(PORT, 'tong_test'));
+  ({ ai, audioDir, sql, stop } = await start(PORT, 'tong_test', { SIGN_UPS_PER_HOUR: '100' }));
   ai.heard = [];
   // The first sample says who is talking: 1000 for the host, 2000 for the guest.
   ai.hear = b => ai.heard[b.readInt16LE(0) === 1000 ? 0 : 1] ?? [];
@@ -100,6 +100,86 @@ test('a call belongs to two people', async () => {
   guest.tell({ t: 'goal', id: 'nope', done: true }); guest.tell({ t: 'goal', id: 'day', done: false }); await host.until(l => !l.goals.length, 'goal undone');
   await guest.call('POST', `/calls/${code}/end`); await host.until(l => l.ended, 'ended');
   assert.equal((await host.call('POST', `/calls/${code}/join`)).status, 410);
+});
+
+test('inviting picks the conversation you did least recently, and reuses a link nobody took', async () => {
+  const { host, guest, code } = await seated(false), invite = async p => { const r = await p.call('POST', '/calls', {}); assert.equal(r.status, 200); return r.data; };
+  await host.call('POST', `/calls/${code}/end`);
+  const first = await invite(host);
+  assert.deepEqual([first.mission_id, first.mine, first.open, first.guest, first.here], ['weekend-trip', true, true, null, false]);
+  assert.equal((await invite(guest)).mission_id, 'weekend-trip', 'being the guest counts too');
+  // Far more than 20 taps, and the conversation they changed to is kept.
+  await host.call('PUT', `/calls/${first.code}/mission`, { mission_id: 'movie-night' });
+  for (let i = 0; i < 25; i++) assert.deepEqual(await invite(host), { ...first, mission_id: 'movie-night' });
+
+  // A yes to recording lasts while the host is sitting there, not until the next visit.
+  const yes = () => sql(`SELECT host_records FROM calls WHERE code = '${first.code}'`);
+  await host.call('POST', `/calls/${first.code}/join`); host.live = null; await host.enter(first.code);
+  host.tell({ t: 'record', yes: true }); await host.until(l => l.people[0].record, 'a yes');
+  await invite(host); assert.equal(yes(), 't');
+  host.ws.close(); await sleep(200);
+  await invite(host); assert.equal(yes(), 'f');
+
+  // A link from almost a day ago gets a new day, and an older one is left alone.
+  const hours = async n => { sql(`UPDATE calls SET created_at = ${Date.now() - n * 3_600_000} WHERE code = '${first.code}'`); return (await invite(host)).code; };
+  assert.equal(await hours(23), first.code);
+  const age = Date.now() - sql(`SELECT created_at FROM calls WHERE code = '${first.code}'`);
+  assert.ok(age < 60_000, `started over, not ${age}`);
+  const second = await hours(25);
+  assert.notEqual(second, first.code);
+
+  // While a friend waits there, Invite leads to them. Once their seat is empty, that link is used up.
+  await guest.call('POST', `/calls/${second}/join`); await guest.enter(second); await guest.until(l => l.people.some(p => p.here), 'guest waiting');
+  assert.deepEqual([(await invite(host)).code, (await invite(host)).guest], [second, 'Theo']);
+  guest.ws.close();
+  for (let i = 0; i < 40 && (await host.call('GET', `/calls/${second}`)).data.here; i++) await sleep(50);
+  const third = (await invite(host)).code;
+  assert.notEqual(third, second);
+  // Cancelling closes a link for good.
+  await host.call('POST', `/calls/${third}/end`);
+  assert.notEqual((await invite(host)).code, third);
+});
+
+test('the host can change the conversation until a friend sits down', async () => {
+  const [host, guest, third] = [await new Player().signUp('Ana'), await new Player().signUp('Theo'), await new Player().signUp('Sam')];
+  const { data: { code } } = await host.call('POST', '/calls', {});
+  const change = (p, mission_id) => p.call('PUT', `/calls/${code}/mission`, { mission_id }), look = async p => (await p.call('GET', `/calls/${code}`)).data;
+  assert.equal((await change(new Player(), 'movie-night')).status, 401);
+  for (const p of [guest, third]) assert.equal((await change(p, 'movie-night')).status, 404, 'a link alone isn’t enough');
+  assert.equal((await change(host, 'nope')).status, 422);
+
+  // Someone with the link sees the change, and so does the host's own seat.
+  await host.call('POST', `/calls/${code}/join`); await host.enter(code); await host.until(l => l.mission_id === 'friday-dinner', 'the first pick');
+  assert.equal((await change(host, 'movie-night')).data.mission_id, 'movie-night');
+  await host.until(l => l.mission_id === 'movie-night', 'the change');
+  const before = await look(new Player());
+  assert.deepEqual([before.mission_id, before.host, before.here, before.guest], ['movie-night', 'Ana', true, null]);
+
+  // Sitting down is what locks it, before the friend's page has even connected.
+  assert.equal((await guest.call('POST', `/calls/${code}/join`)).data.mission_id, 'movie-night');
+  const late = await change(host, 'friday-dinner'); assert.equal(late.status, 409); assert.match(late.data.message, /taken their seat/);
+  assert.equal((await change(guest, 'friday-dinner')).status, 403);
+  assert.deepEqual([(await look(host)).guest, (await look(host)).here, (await look(guest)).guest], ['Theo', false, null]);
+  assert.equal((await look(third)).guest, null, 'others don’t hear who sat down');
+  await guest.enter(code); await guest.until(l => l.started_at && l.mission_id === 'movie-night', 'started');
+  // Still locked if the friend deletes their data halfway through.
+  await guest.call('DELETE', '/me');
+  assert.equal((await change(host, 'friday-dinner')).status, 409);
+  await host.call('POST', `/calls/${code}/end`);
+  assert.equal((await change(host, 'friday-dinner')).status, 410);
+});
+
+test('a friend can sit down first and wait', async () => {
+  const [host, guest] = [await new Player().signUp('Ana'), await new Player().signUp('Theo')];
+  const { data: { code } } = await host.call('POST', '/calls', {});
+  assert.equal((await guest.call('GET', `/calls/${code}`)).data.here, false);
+  await guest.call('POST', `/calls/${code}/join`); await guest.enter(code);
+  let l = await guest.until(l => l.people.length === 2, 'waiting');
+  assert.deepEqual([l.started_at, l.people.map(p => p.here)], [null, [false, true]]);
+  const seen = (await host.call('GET', `/calls/${code}`)).data;
+  assert.deepEqual([seen.guest, seen.here, seen.open], ['Theo', true, true]);
+  await host.call('POST', `/calls/${code}/join`); await host.enter(code);
+  l = await guest.until(l => l.started_at, 'started'); assert.ok(l.people.every(p => p.here));
 });
 
 test('one more thing: settling the plan upsets it for both', async () => {
