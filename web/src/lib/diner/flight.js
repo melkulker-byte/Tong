@@ -1,9 +1,10 @@
 import { lens, prepareLens as warmLens } from './flight/lens'
 export { prepareHalo } from './flight/paint'
+export { prepareSet } from './flight/interior'
 export { prepareEffects } from './flight/soundscape'
 
 import { paint } from './flight/paint'
-import { camera, chooseTable, ease, peak } from './flight/motion'
+import { camera, chooseTable, ease, peak, soulPoint } from './flight/motion'
 import { space } from './flight/space'
 import { soul } from './flight/soul'
 import { glide } from './flight/glide'
@@ -12,9 +13,35 @@ import { exterior } from './flight/exterior'
 import { interior } from './flight/interior'
 import { qualityController } from './flight/quality'
 
+let primed = false,
+  playing = 0
+// Run the opening draw on a small scratch surface once. This caches the
+// silhouettes, exterior guests and actual depth-tested shell before playback.
+export function prepareOpening() {
+  // A direct link may already be playing by the time idle work runs.
+  if (playing) return
+  const shell = prepareShell()
+  if (primed) return
+  primed = true
+  const w = Math.max(1, window.innerWidth)
+  const h = Math.max(1, window.innerHeight)
+  const canvas = document.createElement('canvas')
+  const scale = Math.min(1, 640 / Math.max(w, h))
+  canvas.width = Math.ceil(w * scale)
+  canvas.height = Math.ceil(h * scale)
+  const p = paint(canvas.getContext('2d', { alpha: false }))
+  p.c.scale(scale, scale)
+  const cam = camera(w, h, 0)
+  cam.quality = shell ? 0 : 3
+  cam.low = !shell
+  cam.pose = glide(cam)
+  space(p, cam)
+  exterior(p, cam)
+  soul(p, cam, shell)
+}
+
 export function prepareLens() {
-  warmLens()
-  prepareShell()
+  if (!playing) warmLens()
 }
 
 function attention(p, cam) {
@@ -49,12 +76,14 @@ function attention(p, cam) {
 }
 
 export function flight(canvas) {
+  primed = true
   const c = canvas.getContext('2d', { alpha: false })
   if (!c) throw Error('Canvas unavailable')
-  const p = paint(c),
-    quality = qualityController()
+  const p = paint(c)
   const fx = lens(canvas)
   const shell = shellRenderer()
+  const quality = qualityController(!shell)
+  playing++
   let warmed = false,
     prior,
     previousTime
@@ -79,7 +108,7 @@ export function flight(canvas) {
     previousRatio = devicePixelRatio
   }
   return {
-    frame(t, arrival = -1, early = false, dirty = false) {
+    frame(t, arrival = -1, early = false, dirty = false, deliveredAt) {
       const now = performance.now()
       if (arrival >= 0 && fx.compact && !compact) {
         compact = true
@@ -95,6 +124,16 @@ export function flight(canvas) {
       }
       const cam = camera(w, h, t, arrival, seat)
       cam.low = quality.level > 0
+      cam.quality = quality.level
+      cam.left = 0
+      cam.right = w
+      cam.bottom = h
+      // The lens retains the last diner reflection as it opens. No need
+      // to redraw the full room and depth-tested shell underneath it.
+      if (cam.flood >= 0.22 && prior && !changed) {
+        fx.frame(cam, soulPoint(cam), quality.level)
+        return cam
+      }
       // WebKit may copy canvas textures through CPU memory. Submit the
       // last finished painting before starting the next one on those devices.
       const latch = compact && prior && !changed && t - previousTime < 0.067
@@ -138,10 +177,13 @@ export function flight(canvas) {
       if (!latch) fx.frame(cam, point, quality.level)
       prior = point
       previousTime = t
-      quality.sample(now, performance.now() - now)
+      // Raster work can delay the callback. Use the display timestamp for
+      // missed frames and a separate stopwatch for time spent drawing.
+      quality.sample(deliveredAt ?? now, performance.now() - now, cam.z >= 0 && arrival < 0)
       return cam
     },
     dispose() {
+      playing--
       fx.dispose()
       shell?.dispose()
     },

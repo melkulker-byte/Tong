@@ -29,12 +29,12 @@
     padding: 3vh 0;
   }
   /* The moving chrome measures and reveals this portrait in place. */
-  .stage[data-view='Lobby'] {
+  .stage.prejoin {
     max-width: 902px;
     width: 89%;
     animation: none;
   }
-  .stage[data-view='Lobby'] .back {
+  .stage.prejoin .back {
     margin-bottom: clamp(16px, 4svh, 32px);
   }
   .stage:has(> .collection) {
@@ -368,7 +368,7 @@
   @media (max-width: 740px), (max-aspect-ratio: 4/5) {
     .stage,
     .stage.live,
-    .stage[data-view='Lobby'],
+    .stage.prejoin,
     .stage:has(> .collection) {
       width: auto;
       margin: 0 max(var(--g), env(safe-area-inset-left));

@@ -4,6 +4,7 @@
 	import Flight from './diner/Flight.svelte';
 	import Sound from './diner/Sound.svelte';
 	import { cue } from './diner/audio.js';
+	import { haptic } from './diner/haptics';
 	import Icon from './Icon.svelte';
 	import type { Invite } from './types/Invite.ts';
 
@@ -30,6 +31,7 @@
 				shared = 'Copied';
 			}
 			cue('check');
+			haptic('success');
 			timer = setTimeout(() => (shared = ''), 3200);
 		} catch (e) {
 			if ((e as Error).name !== 'AbortError') {
@@ -42,7 +44,7 @@
 	onDestroy(() => clearTimeout(timer));
 </script>
 
-<section class={['wait', { arriving: matched, out: phase === 'wave' }]} aria-label="Waiting for a friend">
+<section class={['wait', { arriving: matched, out: phase === 'wave' }]} aria-label="Waiting for a friend" data-soundstage>
 	<Flight live {matched} bind:paused bind:ready bind:phase {finish} />
 	<div class="vignette"></div>
 	<div class="top">
@@ -55,7 +57,7 @@
 					{#if paused}<Play fill="currentColor" />{:else}<Pause fill="currentColor" />{/if}
 				</button>
 			{/if}
-			<Sound />
+			<Sound cinematic />
 		{/if}
 	</div>
 	<div class="invite">

@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import Listen from '#lib/Listen.svelte';
 	import { cue } from '#lib/diner/audio.js';
+	import { haptic } from '#lib/diner/haptics.ts';
 	import { snapshot } from '$app/navigation';
 	import { page } from '$app/state';
 	import Icon from '#lib/Icon.svelte';
@@ -79,6 +80,7 @@
 		else m = miss(c.situation!);
 		say = m && !m.closed_at ? `${words} We’ll bring this back ${when(m.review.due_at).replace('now', 'soon')}.` : words;
 		step = 'done';
+		haptic(right ? 'success' : 'step');
 		cue(right ? 'check' : 'hint');
 		void reveal(true);
 	}
@@ -90,6 +92,7 @@
 		say = g.say;
 		if (g.verdict === 'different') step = 'compare';
 		else field?.focus();
+		haptic('press');
 		cue('hint');
 		void reveal();
 	}
@@ -99,12 +102,14 @@
 		if (tips > 2) { finish(false, x.why); }
 		else {
 			if (matchMedia('(pointer: fine)').matches) field?.focus();
+			haptic('step');
 			cue('hint');
 			void reveal();
 		}
 	}
 	function move() {
 		i++; typed = ''; say = ''; tips = 0; step = 'ask';
+		haptic(i >= cards.length ? 'success' : 'step');
 		if (i >= cards.length) sync();
 		else {
 			if (matchMedia('(pointer: fine)').matches) field?.focus({ preventScroll: true });
@@ -114,8 +119,6 @@
 	function again() { cards = deal(); i = 0; window.scrollTo(0, 0); }
 </script>
 
-<svelte:head><title>{mission ? 'Warm up' : 'Practice'} · Tong</title></svelte:head>
-
 {#if card}
 	<div class={['solo', { done: step === 'done' }]}>
 		<div class="still">
@@ -123,7 +126,7 @@
 			<div class="shade"></div>
 			{#if phrase}{#key phrase}<Listen text={phrase} />{/key}{/if}
 			{#key i + step}
-			<div class="subs">
+			<div class={['subs', { reveal: i > 0 || step !== 'ask' }]}>
 				{#if step !== 'ask'}<b lang="es">{card.x.better}</b><span>{card.x.better_en}</span>
 				{:else if card.x.cue}<b lang="es">{card.x.cue}</b><span>{card.x.cue_en}</span>
 				{:else}<span>{card.x.scene}</span>{/if}
@@ -136,7 +139,7 @@
 				<div aria-hidden="true">{#each cards as _, n (n)}<i class={{ reached: n <= i }}></i>{/each}</div>
 			</div>
 			{#key i}
-				<div class="question">
+				<div class={['question', { reveal: i > 0 }]}>
 					<p class="where">{card.x.scene}</p>
 					<h1>{card.x.goal}</h1>
 				</div>
@@ -162,13 +165,13 @@
 		</form>
 	</div>
 {:else if mission}
-	<div class="page">
+	<div class="page reveal">
 		<h1 class="ready" tabindex="-1" {@attach (el) => el.focus({ preventScroll: true })}>Ready when you are</h1>
 		<p>If a line slips away in the call, press <b>Help me</b>.</p>
 		{#if seat}<a class="cta" href="/booth/{seat}">Take your seat</a>{:else}<a class="cta" href="/invite"><Icon name="cam" />Use it in a real call</a>{/if}
 	</div>
 {:else}
-	<div class="page">
+	<div class={['page', { reveal: i > 0 }]}>
 		<h1>{cards.length ? 'Nice work' : 'Nothing’s waiting'}</h1>
 		{#if waiting.length}<p>These come back when you’re about to forget them. Say one in a call without help and it’s done.</p>
 		{:else}<p>You’ve answered everything here. Talk to someone to find your next moments.</p>{/if}
@@ -184,7 +187,7 @@
 <style>
 	.solo { min-height: var(--view, 100dvh); display: grid; grid-template-rows: minmax(252px, 1fr) auto; padding-bottom: var(--tabs); }
 	.still { position: relative; overflow: hidden; background: #32241c; }
-	.still .subs { position: absolute; z-index: 3; inset: auto 20px 26px; margin: auto; animation: rise .34s var(--ease); }
+	.still .subs { position: absolute; z-index: 3; inset: auto 20px 26px; margin: auto; }
 	.still .shade { background: linear-gradient(#120e0bbb, transparent 31%, transparent 44%, #120d09db 87%); }
 	.reply { display: grid; gap: 17px; width: min(100%,565px); margin: auto; padding: 21px var(--gutter) 24px; }
 	.round, .under { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
@@ -192,7 +195,7 @@
 	.round div { display: flex; gap: 4px; }
 	.round i { width: 22px; height: 4px; border-radius: 4px; background: var(--rise); transition: background-color .26s; }
 	.round i.reached { background: var(--lamp); }
-	.question { animation: rise .28s var(--ease); }
+	.reveal { animation: rise .28s var(--ease); }
 	.where { color: var(--pale); line-height: 1.38; margin-bottom: 9px; text-wrap: pretty; }
 	h1 { font-size: clamp(27px, 7vw, 34px); }
 	.page h1 { font-size: clamp(38px, 9vw, 56px); }

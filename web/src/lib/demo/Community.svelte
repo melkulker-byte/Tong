@@ -15,6 +15,8 @@
   import { speak } from '../diner/audio'
   import Art from './Art.svelte'
   import Collection from './Collection.svelte'
+  import Clink from './Clink.svelte'
+  import FilmReel from './FilmReel.svelte'
   import { onDestroy, tick } from 'svelte'
   let history = $state(false),
     scope = $state('Global'),
@@ -68,7 +70,7 @@
 </script>
 
 {#if $page === 'Moments'}
-  <Collection title="Moments" mode={2} intro="The phrases you wanted to say, ready to try again.">
+  <Collection title="Moments" illustration={FilmReel} intro="The phrases you wanted to say, ready to try again.">
     <div class="tabs">
       <button class="pill" aria-pressed={!history} onclick={() => (history = false)}>
         Weak Spots · {$profile.saved.length}
@@ -108,7 +110,7 @@
 {:else if $page === 'Friends'}
   <Collection
     title="Friends"
-    mode={0}
+    illustration={Clink}
     intro="After a call, you’ll connect if you both choose “Talk again”."
   >
     {#snippet extra()}

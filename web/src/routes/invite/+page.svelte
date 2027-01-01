@@ -26,7 +26,7 @@
 		<h1>Pick a conversation</h1>
 		<p>You’ll get a link to share once you take your seat.</p>
 		{#each missions as m (m.id)}
-			<button class="row" aria-busy={busy === m.id} disabled={!!busy} onclick={() => start(m.id)}><span><b>{m.title}</b>{m.brief}</span>
+			<button class="row" data-haptic="step" aria-busy={busy === m.id} disabled={!!busy} onclick={() => start(m.id)}><span><b>{m.title}</b>{m.brief}</span>
 				{#if busy === m.id}<span role="status">Opening…</span>{:else}<Icon name="arrow" />{/if}</button>
 		{/each}
 		{#if oops}<p class="oops" role="alert">{oops}</p>{/if}

@@ -132,7 +132,7 @@
       <button class="pill" onclick={() => queue($rated)}>Search again</button>
     </div>
   </div>
-{:else if $page === 'Lobby'}
+{:else if $page === 'Lobby' || $page === 'Queue'}
   <Lobby {mission} {peer} {goal} />
 {:else if $page === 'Call'}
   <div class="between">

@@ -101,17 +101,21 @@ function programForShell() {
   // degenerate strip at idle, before the user arrives in the queue.
   gl.uniform1f(sides, 12)
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1)
+  let previous
   return {
     render(c, cam, pose, leaves) {
       if (gl.isContextLost()) return false
-      if (target.width === 12) {
+      if (target.width === 12 || previous !== cam.quality) {
         const pixel = Math.max(1.38, devicePixelRatio)
+        previous = cam.quality
         const density = Math.min(
-          84,
-          Math.max(48, Math.ceil(Math.min(cam.w * 0.048, cam.h * 0.0295) * pixel * 1.78)),
+          [78, 60, 46, 36, 25][previous],
+          Math.max(28, Math.ceil(Math.min(cam.w * 0.048, cam.h * 0.0295) * pixel * 1.52)),
         )
-        target.width = density * 12
-        target.height = density * 10
+        if (target.width !== density * 12) {
+          target.width = density * 12
+          target.height = density * 10
+        }
         gl.viewport(0, 0, target.width, target.height)
       }
       const count = sweep(vertices, leaves, cam.time)
@@ -134,13 +138,14 @@ function programForShell() {
 
 let staged
 export function prepareShell() {
-  if (staged !== undefined) return
+  if (staged !== undefined) return staged
   try {
     staged = programForShell()
   } catch (error) {
     console.warn('Using vector foils', error)
     staged = null
   }
+  return staged
 }
 export function shellRenderer() {
   prepareShell()

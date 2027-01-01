@@ -10,11 +10,13 @@ export const peak = (x, a, b, c) => ease(x, a, b) * (1 - ease(x, b, c))
 // The passing sails and their sound both follow distance to the doors.
 export const passage = (z) => (4190 + z) / 4190
 
-// Timestamps are relative to the match event. The lobby mounts under the
-// opaque part of the moving metal and is revealed by the returning wave.
+// Timestamps are relative to the match event. At full cover the lobby becomes
+// visible behind the glass, then the iris opens on the portrait.
 export const fullShot = { announce: 0.88, launch: 1.04, flood: 2.62, cover: 3.35, end: 4.2 }
 export const fastShot = { announce: 0, launch: 0.12, flood: 0.48, cover: 1.12, end: 1.82 }
 export const stillShot = { announce: 0, cover: 1.2, end: 1.2 }
+// Fraction of the return at which the light reaches the portrait.
+export const portraitLock = 0.285
 export const first = 144,
   spacing = 312,
   aisle = 116,

@@ -15,6 +15,7 @@
   } from './store'
   import { moments, people, time } from './data'
   import { bell, speak } from '../diner/audio'
+  import { haptic } from '../diner/haptics'
   import {
     ArrowRight,
     ChevronRight,
@@ -126,6 +127,7 @@
       return
     }
     reveal = true
+    haptic(value === m[1] ? 'success' : 'press')
     if (value !== m[1]) save(id)
   }
   function next() {
@@ -134,9 +136,11 @@
         $profile.level = ['A1', 'A2', 'B1', 'B2'][tally]
         complete = true
       }
+      haptic(complete ? 'success' : 'step')
       return
     }
     if (!gap && $lesson === 'Second Chance' && id === 0) {
+      haptic('step')
       gap = true
       pick = ''
       reveal = false
@@ -145,21 +149,25 @@
     if ($profile.saved.includes(id)) $profile.saved = $profile.saved.filter((i) => i !== id)
     $profile.done = [...new Set([...$profile.done, id])]
     if (index < sequence.length - 1) {
+      haptic('step')
       index++
       pick = ''
       reveal = false
       return
     }
     complete = true
+    haptic('success')
     bell()
     score($lesson === 'Boss Battle' ? 50 : 15)
   }
   function startAttempt() {
+    haptic('press')
     recording = true
     length = 0
     answer = ''
   }
   function stopAttempt() {
+    haptic('step')
     recording = false
     answer = duel ? clip[2] : task[3]
   }
@@ -188,6 +196,7 @@
       else score(15)
     }
     done = true
+    haptic(duel || correct ? 'success' : 'press')
     bell()
   }
   onMount(() => {
@@ -275,7 +284,10 @@
         disabled={!text.trim()}
         onclick={() => {
           if (/presupuesto/i.test(text) && text.includes('?')) next()
-          else toast('Include presupuesto and ask a question.')
+          else {
+            haptic('press')
+            toast('Include presupuesto and ask a question.')
+          }
         }}
       >
         Submit argument
@@ -289,6 +301,7 @@
           e.preventDefault()
           if (right) next()
           else {
+            haptic('press')
             save(0)
             toast('Try the third-person form of salir.')
           }

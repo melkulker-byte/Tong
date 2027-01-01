@@ -5,8 +5,6 @@
 	import { ago, clock, count } from '#lib/time.ts';
 </script>
 
-<svelte:head><title>Talks · Tong</title></svelte:head>
-
 <div class={['page', { welcome: !store.recaps.length }]}>
 	{#if !store.recaps.length}<Cups pair />{/if}
 	<h1>{store.recaps.length ? 'Your talks' : 'No talks yet'}</h1>

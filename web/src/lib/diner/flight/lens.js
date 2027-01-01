@@ -1,4 +1,6 @@
 import fragment from './mercury.frag?raw'
+import refraction from './prism.frag?raw'
+import { focus, sculpture, vertexSize } from './ribbons.js'
 import { peak } from './motion'
 import { mercury2d } from './sweep'
 
@@ -10,6 +12,37 @@ void main(){
   gl_Position=vec4(at*2.-1.,0.,1.);
 }`
 
+const foil = `#version 300 es
+layout(location=0) in vec2 point;
+layout(location=1) in vec4 material;
+layout(location=2) in vec4 lighting;
+uniform vec2 resolution;
+out vec2 uv;
+out vec4 ribbon;
+out vec4 light;
+void main() {
+  uv=point/resolution;
+  ribbon=material;
+  light=lighting;
+  gl_Position=vec4((uv-.5)*vec2(2.,-2.),0.,1.);
+}`
+
+function compile(gl, vert, frag) {
+  const shader = gl.createProgram()
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, vert],
+    [gl.FRAGMENT_SHADER, frag],
+  ]) {
+    const stage = gl.createShader(type)
+    gl.shaderSource(stage, source)
+    gl.compileShader(stage)
+    gl.attachShader(shader, stage)
+    gl.deleteShader(stage)
+  }
+  gl.linkProgram(shader)
+  return shader
+}
+
 function program(surface) {
   const gl = surface.getContext('webgl2', {
     alpha: true,
@@ -19,18 +52,21 @@ function program(surface) {
     failIfMajorPerformanceCaveat: true,
   })
   if (!gl) return null
-  const shader = gl.createProgram()
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, vertex],
-    [gl.FRAGMENT_SHADER, fragment],
+  const shader = compile(gl, vertex, fragment)
+  const glass = compile(gl, foil, refraction)
+  const mesh = sculpture()
+  const buffer = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+  gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices.byteLength, gl.DYNAMIC_DRAW)
+  for (const [slot, length, offset] of [
+    [0, 2, 0],
+    [1, 4, 2],
+    [2, 4, 6],
   ]) {
-    const stage = gl.createShader(type)
-    gl.shaderSource(stage, source)
-    gl.compileShader(stage)
-    gl.attachShader(shader, stage)
-    gl.deleteShader(stage)
+    gl.vertexAttribPointer(slot, length, gl.FLOAT, false, vertexSize * 4, offset * 4)
+    gl.enableVertexAttribArray(slot)
   }
-  gl.linkProgram(shader)
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   const image = gl.createTexture()
   gl.bindTexture(gl.TEXTURE_2D, image)
   for (const dir of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) {
@@ -53,7 +89,9 @@ function program(surface) {
     const now = performance.now()
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, scene)
     const cost = performance.now() - now
-    if ((firstUpload && cost > 2.5) || cost > 14 || (cost > 6.5 && ++slow >= 2)) compact = true
+    // Even 1.5 ms for the 800 × 480 warmup implies a full 5 MP copy
+    // would take more than a frame. Downsize before the first real upload.
+    if ((firstUpload && cost >= 1.5) || cost > 14 || (cost > 6.5 && ++slow >= 2)) compact = true
     firstUpload = false
   }
   return {
@@ -63,10 +101,13 @@ function program(surface) {
     render(scene, cam, head, portrait, hold) {
       if (gl.isContextLost()) throw Error('Context lost')
       if (!loc) {
-        if (!gl.getProgramParameter(shader, gl.LINK_STATUS))
-          throw Error(gl.getProgramInfoLog(shader))
-        gl.useProgram(shader)
-        loc = {}
+        for (const pass of [shader, glass]) {
+          if (!gl.getProgramParameter(pass, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pass))
+        }
+        loc = {
+          time: gl.getUniformLocation(glass, 'time'),
+          resolution: gl.getUniformLocation(glass, 'resolution'),
+        }
         for (const k of [
           'heart',
           'scale',
@@ -83,26 +124,39 @@ function program(surface) {
       }
       const { w, h, shutter, flood, resolve, seat } = cam
       const diagonal = Math.hypot(w, h)
+      const pose = flood > 0 ? focus(cam, head, portrait) : null
       gl.viewport(0, 0, surface.width, surface.height)
       if (ready !== scene || flood < 0.22) {
         upload(scene)
         ready = scene
       }
-      gl.uniform2f(loc.heart, head.x / w, head.y / h)
+      gl.useProgram(shader)
+      gl.uniform2f(loc.heart, (pose?.pivotX ?? head.x) / w, (pose?.pivotY ?? head.y) / h)
       gl.uniform2f(loc.portrait, portrait.x / w, portrait.y / h)
       gl.uniform2f(loc.scale, w / diagonal, h / diagonal)
-      // The phone portrait has only a 20px gutter beside the name.
-      const radius = portrait.r ?? 42
-      gl.uniform2f(loc.iris, radius / diagonal, radius < 60 ? 1 : 0)
+      gl.uniform2f(loc.iris, (portrait.r ?? 42) / diagonal, pose?.aperture ?? 0)
       gl.uniform1f(loc.side, seat?.side ?? 1)
       gl.uniform1f(loc.hold, hold)
       gl.uniform1f(loc.shutter, shutter)
       gl.uniform1f(loc.flood, flood)
       gl.uniform1f(loc.release, resolve)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
+      if (pose && resolve < 0.95) {
+        const used = mesh.build(pose, cam.low)
+        if (!used) return
+        gl.useProgram(glass)
+        gl.uniform1f(loc.time, pose.t)
+        gl.uniform2f(loc.resolution, w, h)
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.vertices, 0, used)
+        gl.enable(gl.BLEND)
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, used / vertexSize)
+        gl.disable(gl.BLEND)
+      }
     },
     dispose() {
       gl.deleteProgram(shader)
+      gl.deleteProgram(glass)
+      gl.deleteBuffer(buffer)
       gl.deleteTexture(image)
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     },
@@ -113,13 +167,16 @@ function program(surface) {
 // surface until playback. A reload or a canceled queue releases the context.
 let staged
 export function prepareLens() {
-  if (staged) return
+  if (staged !== undefined) return
   const surface = document.createElement('canvas')
   surface.width = surface.height = 16
   let renderer
   try {
     renderer = program(surface)
-    if (!renderer) return
+    if (!renderer) {
+      staged = null
+      return
+    }
     const src = document.createElement('canvas')
     src.width = 800
     src.height = 480
@@ -152,14 +209,15 @@ export function lens(scene) {
     surface.style.zIndex = scene.style.zIndex
     if (reuse) {
       renderer = staged.renderer
-      staged = null
+      staged = undefined
       return
     }
-    if (gpu) {
+    if (gpu && staged !== null) {
       try {
         renderer = program(surface)
       } catch {
-        renderer = null
+        // A partially initialized GL canvas cannot also acquire a 2D context.
+        return attach(false)
       }
       if (renderer) return
     }
@@ -167,20 +225,20 @@ export function lens(scene) {
   }
   function measure(cam) {
     const box = document.querySelector('[data-arrival]')?.getBoundingClientRect()
-    if (box)
+    if (box?.width && box.height)
       portrait = {
         x: box.left + box.width * 0.5,
         y: box.top + box.height * 0.5,
         r: box.width * 0.5,
       }
-    return portrait ?? { x: cam.w * 0.5, y: cam.h * 0.42, r: Math.min(cam.w, cam.h) * .082 }
+    return portrait ?? { x: cam.w * 0.5, y: cam.h * 0.42, r: Math.min(cam.w, cam.h) * 0.082 }
   }
   function draw(cam, head, level) {
     const { w, h, arrival: a } = cam
     const hold = peak(a, 0, cam.seat ? 0.74 : 0.17, cam.shot.flood)
     const scale = Math.min(
       Math.max(devicePixelRatio, 1.38),
-      Math.sqrt([3250000, 2060000, 1190000][level] / (w * h)),
+      Math.sqrt([3250000, 2060000, 1190000, 580000, 294000][level] / (w * h)),
     )
     const width = Math.max(1, Math.round(w * scale)),
       height = Math.max(1, Math.round(h * scale))
@@ -189,7 +247,7 @@ export function lens(scene) {
       surface.height = height
       portrait = null
     }
-    const target = portrait ?? (cam.resolve > 0 ? measure(cam) : head)
+    const target = portrait ?? (cam.flood > 0 ? measure(cam) : head)
     renderer.render(scene, cam, head, target, hold)
     if (!surface.isConnected) scene.after(surface)
   }
