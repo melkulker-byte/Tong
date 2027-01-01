@@ -87,6 +87,19 @@ pub struct Recap {
     pub turns: Vec<Turn>,
     /// Moments from earlier that you said unaided this time.
     pub closed: Vec<String>,
+    /// Only after a call with someone Tong matched you with. Filled in when it's read, because the other person can answer any time.
+    #[serde(default)]
+    pub again: Option<Again>,
+}
+
+/// "Talk to them again?", with nothing about the other person's answer until both say yes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct Again {
+    /// Not once they've deleted their data, or you've blocked them.
+    pub ask: bool,
+    pub mine: Option<bool>,
+    pub both: bool,
 }
 
 fn turns_of(words: &[Word], mine: bool) -> Vec<Turn> {

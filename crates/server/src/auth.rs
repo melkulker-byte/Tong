@@ -1,7 +1,7 @@
 //! Guest sign-in: a name and an 18+ confirmation, remembered by a private cookie.
 //! Real accounts and age checks come before strangers can be matched.
 
-use crate::{App, error::{Error, Result, bad, too_many}, limits, now};
+use crate::{App, error::{Error, Result, bad, too_many}, limits, matching, now};
 use axum::{Json, extract::{ConnectInfo, FromRequestParts, Request, State}, http::{HeaderMap, Method, StatusCode, header, request::Parts}, middleware::Next, response::{IntoResponse, Response}};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use sha2::{Digest, Sha256};
@@ -21,15 +21,15 @@ fn hash(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
 
-fn cookie(headers: &HeaderMap) -> Option<&str> {
+pub fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).flat_map(|v| v.split(';'))
-        .find_map(|c| c.trim().strip_prefix(COOKIE)?.strip_prefix('='))
+        .find_map(|c| c.trim().strip_prefix(name)?.strip_prefix('='))
 }
 
 impl FromRequestParts<App> for Player {
     type Rejection = Error;
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self> {
-        let token = cookie(&parts.headers).ok_or(Error::SignIn)?;
+        let token = cookie(&parts.headers, COOKIE).ok_or(Error::SignIn)?;
         sqlx::query_as("SELECT id, name FROM players WHERE token_hash = $1").bind(hash(token)).fetch_optional(&app.db).await?.ok_or(Error::SignIn)
     }
 }
@@ -95,6 +95,7 @@ pub async fn delete_me(State(app): State<App>, me: Player) -> Result<impl IntoRe
     }
     sqlx::query("DELETE FROM players WHERE id = $1").bind(me.id).execute(&mut *tx).await?;
     tx.commit().await?;
+    matching::leave(&app, me.id).await;
     for call in calls {
         tokio::fs::remove_file(crate::calls::audio_path(&app, call, me.id)).await.ok();
     }

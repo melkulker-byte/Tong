@@ -56,6 +56,27 @@ Render deploys from `main`, so merge the pull request first.
   $env:TUTOR_URL = 'https://openrouter.ai/api/v1'; $env:TUTOR_MODEL = 'qwen/qwen3.6-35b-a3b'; cargo test -p tong-server tutor_judgement -- --ignored --nocapture
   ```
 
+## Find a partner
+
+**Find a partner** matches two people who are waiting, by voice only. It's off, and while it's off Home doesn't show it and the server refuses to match anyone. The `MATCHING` setting in Render switches it:
+
+| `MATCHING` | Who can use it |
+| --- | --- |
+| `off`, or not set | Nobody |
+| `testers` | People who open your private link. They're matched only with each other. |
+| `on` | **Anyone who says they're 18.** The server writes a warning in its log each time it starts. |
+
+**To test it with people you know,** make up a code of at least 16 random letters and digits, and set it as `MATCHING_CODE` with `MATCHING` on `testers`. Then send them `https://YOUR-ADDRESS/partner#THE-CODE`. Anyone with that link can get in, so share it privately. A new code shuts out everyone who had the old one, and so does `off`. Calls they're in end as soon as their page reconnects.
+
+**Before you set it to `on`,** [PLAN.md](PLAN.md) and [STACK.md](STACK.md) ask for all of these. None of them exists yet, and Melih and Aayush decide how each one works:
+
+- [ ] Real accounts, so someone who was banned can't come back with a new name
+- [ ] An age check that's more than a checkbox
+- [ ] Moderation of what people say
+- [ ] A way to ban someone
+- [ ] A person who reads every report
+- [ ] A privacy page that covers matching
+
 ## The free plans
 
 - **The app sleeps** after 15 minutes without use. The next visit takes about a minute.
@@ -65,9 +86,9 @@ Before real people use Tong, change both `plan` lines in [render.yaml](render.ya
 
 ## Good to know
 
-- **Limits:** 20 sign-ups an hour per network, 20 invites a day per person, 50 calls a day in total and 30 minutes a call. Change them with the settings in [.env.example](.env.example).
+- **Limits:** 20 sign-ups an hour per network, 20 invites a day and 10 matches an hour per person, 50 calls a day in total and 30 minutes a call. Change them with the settings in [.env.example](.env.example).
 - **Updates:** every push to `main` deploys by itself. A deploy drops live calls and any recording that's waiting for its recap, so before real people use Tong, set `autoDeployTrigger` to `"off"` in [render.yaml](render.yaml) and choose **Manual Deploy** in Render when nobody is on a call.
-- **One copy only:** don't raise the number of instances. Who's in a call is kept in memory.
+- **One copy only:** don't raise the number of instances. Who's in a call, and who's waiting for a partner, is kept in memory.
 - **Recordings** stay on Render's temporary storage until the recap is written. Never add a disk, because Render keeps copies of disks for 7 days.
 - **Who hears the audio:** OpenRouter passes it to Cohere, and the transcript to a company that runs Qwen. Every request asks only for companies that don't keep data. OpenRouter's one exception is suspected child abuse material, which it may keep and report.
 - **Reports:** nobody is alerted when someone files a report. Look in the `reports` table.

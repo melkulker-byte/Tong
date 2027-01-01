@@ -13,6 +13,24 @@ macro_rules! wire {
     )*};
 }
 
+/// Where someone looking for a partner is right now.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum Line {
+    Waiting {
+        since: i64,
+        /// First in line again, because the last person didn't sit down.
+        next: bool,
+        now: i64,
+    },
+    Meet { id: Uuid, name: String, mission_id: String, sat: bool, until: i64, now: i64 },
+    /// Both sat down.
+    Booth { code: String },
+    /// No longer in line.
+    Out { why: String },
+}
+
 wire! {
     pub struct Me {
         pub id: Uuid,
@@ -40,7 +58,11 @@ wire! {
         pub guest: Option<String>,
         /// Is the other person sitting in the booth right now?
         pub here: bool,
+        /// Tong put you together. Voice only, and no link to send.
+        pub matched: bool,
     }
+    /// May this person be matched? No says nothing about why.
+    pub struct Matching { pub open: bool }
     pub struct Seat { pub call_id: Uuid, pub mission_id: String, pub url: String, pub token: String }
     pub struct Person { pub id: Uuid, pub name: String, pub here: bool, pub record: bool }
     /// Everything about a call that both people should see the same way.

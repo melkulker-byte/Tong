@@ -26,6 +26,8 @@ mod export {
         crate::api::SyncResponse::export_all(&cfg).unwrap();
         crate::api::Invite::export_all(&cfg).unwrap();
         crate::api::Seat::export_all(&cfg).unwrap();
+        crate::api::Matching::export_all(&cfg).unwrap();
+        crate::api::Line::export_all(&cfg).unwrap();
         crate::api::Live::export_all(&cfg).unwrap();
         crate::api::Help::export_all(&cfg).unwrap();
     }

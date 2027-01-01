@@ -11,6 +11,8 @@
 	import { api, ApiError } from '#lib/api.ts';
 	import { Call } from '#lib/call.svelte.ts';
 	import { missions } from '#lib/core.ts';
+	import { noMic } from '#lib/mic.ts';
+	import { partner } from '#lib/partner.svelte.ts';
 	import BoothWait from '#lib/BoothWait.svelte';
 	import { conversation, audible } from '#lib/diner/audio.js';
 	import { warmDiner } from '#lib/diner/warm.js';
@@ -31,18 +33,19 @@
 	let blocked = $state(''), looking = $state(false), record = $state(sessionStorage.getItem(`record-${code}`) === 'yes'), sitting = $state(false);
 	let checked = false, disposed = false, cameraBusy = $state(false), micOff = $state(false), changing = $state(false);
 	let pending = $state.raw<Call | null>(null), journey = $state(false);
-	let firstSnapshot = true;
+	let firstSnapshot = true, left = false;
 	let declined = $state(sessionStorage.getItem(`record-${code}`) === 'no');
 	/** Remembered for this call, so a refresh doesn't take back a yes and delete the recording. */
 	function agree(yes: boolean) {
 		declined = !yes;
+		offering = false;
 		record = yes; sessionStorage.setItem(`record-${code}`, yes ? 'yes' : 'no');
 		call?.record(yes);
 	}
 
 	/* during the call */
 	let call = $state.raw<Call | null>(null);
-	let time = $state(0), list = $state(false), opener = $state(true);
+	let time = $state(0), list = $state(false), opener = $state(true), offering = $state(false);
 	let help = $state.raw<Exercise | null>(null), level = $state(0), thinking = $state(false), slow = $state('');
 	let safety = $state<HTMLDialogElement>(), why = $state(''), reporting = $state(false), reportError = $state('');
 	const live = $derived(call?.live);
@@ -89,6 +92,8 @@
 		.then((all) => all.every((p) => p.state === 'granted')).catch(() => false);
 	/** The browser's question can cover the whole screen, so someone with a link to send gets to do that first. */
 	async function arrive() {
+		// Two people Tong matched have already said yes to each other, so they go straight to their seats.
+		if (invite?.matched) return void take();
 		if (empty && !(await allowed())) return;
 		if (!checked) void look();
 	}
@@ -115,9 +120,9 @@
 			if (disposed || gone) { t.stop(); return; }
 			audio = t;
 			micOff = false;
-			if (!video) await camera();
+			if (!video && !invite?.matched) await camera();
 		} catch (e) {
-			blocked = (e as Error).name === 'NotAllowedError' ? 'Your browser is blocking the microphone. Allow it from the address bar, then try again.' : 'We can’t find a microphone. Plug one in, then try again.';
+			blocked = noMic(e);
 		} finally { looking = false; }
 	}
 	async function mute() {
@@ -134,6 +139,7 @@
 		if (sitting || !audio || !store.me) return;
 		sitting = true;
 		oops = '';
+		partner.stop();
 		const c = new Call(code, store.me.id);
 		pending = c;
 		try {
@@ -152,6 +158,10 @@
 				blocked = 'Start the camera and microphone again to reconnect.';
 			}
 		} finally { pending = null; }
+	}
+	async function take() {
+		if (!audio) await look();
+		await sit();
 	}
 	async function switchDevice(device: 'mic' | 'camera') {
 		if (changing || !call) return;
@@ -182,14 +192,20 @@
 			safety?.close();
 			call?.close();
 		} catch (e) {
-			reportError = (e as Error).message;
+			if (safety?.open) reportError = (e as Error).message;
+			else { slow = (e as Error).message; setTimeout(() => (slow = ''), 4000); }
 		} finally { reporting = false; }
 	}
 
-	// However the call ends, land on the recap. A call that never started goes home.
+	function leave() {
+		left = true;
+		void call!.leave();
+	}
+
+	// However the call ends, land on the recap. A call that never started goes home, or back to the line if a match didn't show up.
 	$effect(() => {
 		if (call?.state !== 'over') return;
-		untrack(() => { const c = call!; void sync(); void goto(c.live?.started_at ? `/talks/${c.id}` : '/', { replace: true }); });
+		untrack(() => { const c = call!; void sync(); void goto(c.live?.started_at ? `/talks/${c.id}` : invite?.matched && !left ? '/partner' : '/', { replace: true }); });
 	});
 	// Sync replaces the profile on visibility changes. Never re-prompt for media.
 	$effect(() => { if (store.me && invite?.open && !call && !checked) untrack(arrive); });
@@ -223,6 +239,8 @@
 			video?.stop();
 			pending?.close();
 			if (call && call.state !== 'over') void call.leave();
+			// Don't keep the other person waiting for someone who walked away.
+			if (!call && !gone && invite?.matched) void api('POST', `/calls/${code}/end`).catch(() => {});
 			conversation(false);
 		};
 	});
@@ -248,11 +266,16 @@
 {/if}
 
 {#if gone}
-	<div class="page"><h1>This booth is closed</h1><p>The call has ended, or someone else took the seat. Ask for a new link, or send your own.</p><a class="cta" href="/invite">Invite a friend</a><a class="ghost" href="/">Go home</a></div>
+	<div class="page"><h1>This booth is closed</h1>{#if invite?.matched}<p>The call has ended, or {invite.host} didn’t make it.</p><a class="cta" href="/partner">Find a partner</a>{:else}<p>The call has ended, or someone else took the seat. Ask for a new link, or send your own.</p><a class="cta" href="/invite">Invite a friend</a>{/if}<a class="ghost" href="/">Go home</a></div>
 {:else if !invite || !mission}
 	<div class="page"><h1>Finding your booth</h1>{#if oops}<p class="oops" role="alert">{oops}</p><button class="ghost" onclick={() => location.reload()}>Try again</button>{/if}</div>
 {:else if !store.me}
 	<div class="page welcome"><Hello title="{invite.host} saved you a seat" button="Sit down" /><p>{invite.here ? `${invite.host} is here.` : `${invite.host} isn’t here yet, but you can sit down and wait.`} You’ll talk in Spanish, with help when you get stuck. No account needed.</p></div>
+{:else if !call && invite.matched}
+	<div class="page"><h1>{mission.title}</h1><p>With {invite.host}. {mission.brief}</p>
+		{#if oops || blocked}<p class="oops" role="alert">{oops || blocked}</p><button class="cta" onclick={take}>Try again</button>
+		{:else}<p role="status">Taking your seat</p>{/if}
+	</div>
 {:else if !call}
 	<div class="before">
 		<div class="mirror">
@@ -287,7 +310,7 @@
 	<div class={["film", { ringing }]}>
 		{#if live?.started_at}
 			{#if them?.here}<span class="initial" data-arrival aria-hidden="true">{them.name[0]}</span>{/if}
-			<video class={['them', { off: !call.theirCam || !them?.here }]} {@attach call.theirs} {@attach showWhenPlaying} autoplay playsinline muted></video>
+			{#if !invite.matched}<video class={['them', { off: !call.theirCam || !them?.here }]} {@attach call.theirs} {@attach showWhenPlaying} autoplay playsinline muted></video>{/if}
 			<div class="shade"></div>
 			{#if !them?.here}<div class="mid card" role="status"><h2>{them?.name ?? 'Your friend'} dropped off</h2><p>We’ll hold the seat for a couple of minutes.</p></div>
 			{:else if call.state === 'reconnecting'}<div class="mid card" role="status"><h2>Reconnecting</h2></div>{/if}
@@ -312,22 +335,32 @@
 					<button class="chip on" onclick={() => agree(false)} title="Stop recording and delete it"><Icon name="rec" />Recording</button>
 				{:else if requested && declined}
 					<button class="chip" onclick={() => { list = false; declined = false; }} title="Review recording request">Recap off</button>
+				{:else if invite.matched && live.started_at && record}
+					<button class="chip" onclick={() => agree(false)} title="Take it back">Asked {them?.name}</button>
+				{:else if invite.matched && live.started_at && !requested}
+					<button class="chip" aria-expanded={offering} onclick={() => { list = false; offering = !offering; }}>Recap off</button>
 				{/if}
 			</div>
 		</div>
 		{/if}
-		<div class="selfcam">
+		{#if !invite.matched}<div class="selfcam">
 			<span>{call.cam ? store.me.name[0] : 'Camera off'}</span>
 			<video class={{ off: !call.cam }} {@attach call.mine} {@attach showWhenPlaying} muted autoplay playsinline></video>
-		</div>
+		</div>{/if}
 
 		<div class="low">
 			{#if call.needsTap}<button class="cta" onclick={call.hear}>Tap to hear {them?.name ?? 'the call'}</button>{/if}
 			{#if !list && asking && !help && !call.needsTap}
 				<div class="ask" role="group" aria-label="Recording request">
-					<p>{them?.name} would like a recap. Record both voices? We delete the audio afterwards.</p>
+					<p>{them?.name} would like a recap. Record both voices? {invite.matched ? 'Services we rent turn it into text and don’t keep it. ' : ''}We delete the audio afterwards.</p>
 					<button class="ghost" onclick={() => agree(false)}>No thanks</button>
 					<button class="ghost" onclick={() => agree(true)}>Yes, record</button>
+				</div>
+			{:else if offering && !list && !help}
+				<div class="ask" role="group" aria-label="Recording">
+					<p>Record both voices for a recap? Only if {them?.name} says yes too. Services we rent turn it into text and don’t keep it. We delete the audio afterwards.</p>
+					<button class="ghost" onclick={() => (offering = false)}>No thanks</button>
+					<button class="ghost" onclick={() => agree(true)}>Yes, ask</button>
 				</div>
 			{:else if help && !list}
 				<div class="hint" aria-live="polite"><p>{lines[level]!.kind}</p><b lang={lines[level]!.es ? 'es' : 'en'}>{lines[level]!.text}</b>{#if level === 2}<p class="en">{help.better_en}</p>{/if}
@@ -338,12 +371,17 @@
 			<p class="note" role="status">{slow || (call.weak ? 'Your connection is weak. If the picture drops, your voices come first.' : minutes <= 3 ? `This call ends in ${minutes > 1 ? `${minutes} minutes` : 'a minute'}. You can start another.` : live?.started_at && !call.theirMic ? `${them?.name} is muted` : '')}</p>
 			<div class="ctl">
 				<button aria-label="Mute" aria-pressed={!call.mic} disabled={changing} title={call.mic ? 'Mute' : 'Unmute'} onclick={() => switchDevice('mic')}><Icon name={call.mic ? 'mic' : 'micoff'} /></button>
-				<button aria-label="Turn camera off" aria-pressed={!call.cam} disabled={changing} title={call.cam ? 'Turn camera off' : 'Turn camera on'} onclick={() => switchDevice('camera')}><Icon name={call.cam ? 'cam' : 'camoff'} /></button>
+				{#if !invite.matched}<button aria-label="Turn camera off" aria-pressed={!call.cam} disabled={changing} title={call.cam ? 'Turn camera off' : 'Turn camera on'} onclick={() => switchDevice('camera')}><Icon name={call.cam ? 'cam' : 'camoff'} /></button>{/if}
 				{#if live?.started_at}
 				<button class="res" disabled={!live?.started_at || thinking} onclick={rescue}><Icon name="help" />{thinking ? 'Thinking' : 'Help me'}</button>
+				{#if invite.matched}
+				<button class="say" disabled={!them || reporting} title="End the call and never meet again" onclick={() => report('')}>Block</button>
+				<button class="say" disabled={!them || reporting} onclick={() => { why = reportError = ''; safety?.showModal(); }}>Report</button>
+				{:else}
 				<button aria-label="Report or block" disabled={!them} onclick={() => { why = reportError = ''; safety?.showModal(); }}><Icon name="more" /></button>
 				{/if}
-				<button class="end" aria-label="Leave call" title={live?.started_at ? 'Leave call' : 'Cancel invitation'} data-cue="off" onclick={() => call!.leave()}><Icon name="leave" /></button>
+				{/if}
+				<button class="end" aria-label="Leave call" title={live?.started_at || invite.matched ? 'Leave call' : 'Cancel invitation'} data-cue="off" onclick={leave}><Icon name="leave" /></button>
 			</div>
 		</div>
 	</div>
@@ -395,7 +433,7 @@
 	.name > b { display: block; font-size: 19px; }
 	.right { display: grid; justify-items: end; gap: 6px; }
 	time { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
-	.chip { display: flex; gap: 6px; align-items: center; min-height: 36px; padding: 0 12px 0 8px; border-radius: 12px; background: rgb(24 20 17 / .82); font-size: 15px; font-weight: 650; }
+	.chip { display: flex; gap: 6px; align-items: center; min-height: 36px; padding: 0 12px 0 8px; border-radius: 12px; background: rgb(24 20 17 / .82); font-size: 15px; font-weight: 650; white-space: nowrap; }
 	.chip :global(svg) { width: 20px; color: var(--coral); }
 	.selfcam { position: absolute; z-index: 4; right: 16px; top: 108px; width: 104px; aspect-ratio: 3/4; overflow: hidden; border-radius: 20px; background: #211c19; box-shadow: 0 12px 30px rgb(0 0 0 / .35); }
 	.selfcam span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 650; color: var(--pale); }
@@ -427,6 +465,7 @@
 	.ctl [aria-pressed='true'] { background: var(--cream) !important; color: var(--night); }
 	.ctl .res { display: flex; gap: 9px; justify-content: center; width: auto; padding: 0 18px; background: var(--lamp); color: #2a1406; font-weight: 700; white-space: nowrap; }
 	.ctl .res:hover:enabled { background: #ffe0b0; }
+	.ctl .say { width: auto; padding: 0 12px; font-size: 16px; font-weight: 650; }
 	.ctl .end { background: var(--stop); }
 	.ctl .end:hover { background: #b92c1c !important; }
 	.ask .ghost { min-height: 44px; font-size: 15px; padding-inline: 12px; }
@@ -477,6 +516,7 @@
 	@media (max-width: 350px) {
 		.both > :global(button) { gap: 6px; padding-inline: 6px; font-size: 15px; }
 		.ctl .res :global(svg) { display: none; }
+		.ctl .say { padding: 0 6px; font-size: 14px; }
 		.ctl button { height: 46px; }
 		.low { padding-inline: 8px; }
 	}

@@ -1,4 +1,4 @@
-use crate::{App, auth::Player, error::{Error, Result}, now};
+use crate::{App, auth::Player, error::{Error, Result}, matching, now};
 use axum::{Json, extract::{Path, State}};
 use sqlx::{PgConnection, types::Json as Db};
 use std::collections::HashMap;
@@ -106,10 +106,12 @@ pub async fn sync(State(app): State<App>, me: Player, Json(mut b): Json<SyncRequ
 
 pub async fn recaps(State(app): State<App>, me: Player) -> Result<Json<Vec<Recap>>> {
     let rows: Vec<Db<Recap>> = sqlx::query_scalar("SELECT body FROM recaps WHERE player_id = $1 ORDER BY created_at DESC LIMIT 20").bind(me.id).fetch_all(&app.db).await?;
-    Ok(Json(rows.into_iter().map(|r| r.0).collect()))
+    let mut again = matching::again(&app, me.id, &rows.iter().map(|r| r.call_id).collect::<Vec<_>>()).await?;
+    Ok(Json(rows.into_iter().map(|Db(r)| Recap { again: again.remove(&r.call_id), ..r }).collect()))
 }
 
 pub async fn recap(State(app): State<App>, me: Player, Path(call): Path<Uuid>) -> Result<Json<Recap>> {
     let row: Option<Db<Recap>> = sqlx::query_scalar("SELECT body FROM recaps WHERE player_id = $1 AND call_id = $2").bind(me.id).bind(call).fetch_optional(&app.db).await?;
-    Ok(Json(row.ok_or(Error::NotFound)?.0))
+    let again = matching::again(&app, me.id, &[call]).await?.remove(&call);
+    Ok(Json(Recap { again, ..row.ok_or(Error::NotFound)?.0 }))
 }
