@@ -229,7 +229,6 @@ pub async fn help(State(app): State<App>, me: Player, Path(code): Path<String>) 
         Some(mut m) => {
             let asked: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM helps WHERE call_id = $1 AND moment_id = $2)").bind(c.id).bind(m.id).fetch_one(&mut *tx).await?;
             if !asked {
-                m.closed_at = None;
                 m.answer(Outcome::Missed, now());
                 learn::save(&mut tx, &m).await?;
             }

@@ -148,7 +148,6 @@ async fn write(tx: &mut PgConnection, c: &Call, me: Uuid, status: RecapStatus, h
         for f in r.fixes.iter_mut().filter(|f| f.kind == FixKind::Slip) {
             let better = text::words(&f.exercise.better);
             if let Some(m) = known.iter_mut().find(|m| text::words(&m.exercise.better) == better) {
-                m.closed_at = None;
                 m.answer(tong_core::moment::Outcome::Missed, now());
                 learn::save(tx, m).await?;
                 f.moment_id = m.id;

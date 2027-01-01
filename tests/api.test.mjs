@@ -69,6 +69,27 @@ test('offline practice syncs once, from any device', async () => {
   assert.deepEqual([s.moments.length, s.moments[0].review.misses, s.moments[0].review.step], [1, 1, 0]);
 });
 
+test('warming up finds the moment you already have for a phrase', async () => {
+  const { host, guest, code } = await seated(false), at = Date.now();
+  const miss = situation_id => ({ id: uuid(), situation_id, at });
+  // The warm-up link only trusts codes of this shape. See web/src/routes/practice.
+  assert.match(code, /^[a-hjkmnp-z2-9]{12}$/);
+  assert.equal((await host.call('POST', `/calls/${code}/help`)).data.exercise.better, 'El viernes me viene bien.');
+  const [stuck] = (await host.sync()).moments;
+  // Missed on the phone as a goal line, then answered there before it heard about the one from the call.
+  const day = miss('friday-dinner/day'), knew = { id: uuid(), moment_id: day.id, outcome: 'knew', at };
+  await host.sync([day], [knew]);
+  let { moments } = await host.sync([day], [knew]);
+  assert.deepEqual(moments.map(m => [m.id, m.source, m.review.misses, m.review.times]), [[stuck.id, 'rescue', 1, 2]]);
+
+  // The same words from ordinary practice, sent together.
+  ({ moments } = await guest.sync([miss('seat-outside'), miss('friday-dinner/seat')]));
+  assert.deepEqual(moments.map(m => [m.situation_id, m.review.misses]), [['seat-outside', 1]]);
+  // A goal line with nothing saved makes its own. A twist, or a made-up goal, makes none.
+  ({ moments } = await guest.sync(['friday-dinner/day', 'friday-dinner/closed', 'friday-dinner/nope'].map(miss)));
+  assert.deepEqual(moments.map(m => m.situation_id).sort(), ['friday-dinner/day', 'seat-outside']);
+});
+
 test('a call belongs to two people', async () => {
   const { host, guest, code, seat } = await seated(false), third = await new Player().signUp('Sam');
   assert.equal((await third.call('POST', `/calls/${code}/join`)).status, 409);
@@ -165,6 +186,11 @@ test('the loop: stuck in a call, fixed in practice, said unaided next time', asy
   await host.call('POST', `/calls/${next.code}/audio?at=0`, pcm(1000)); await host.call('POST', `/calls/${next.code}/end`);
   assert.deepEqual((await host.recap(seat.call_id)).closed, ['Estoy de acuerdo.']);
   ({ moments } = await host.sync()); assert.ok(moments.find(m => m.exercise?.better === 'Estoy de acuerdo.' || m.better === 'Estoy de acuerdo.').closed_at);
+
+  // Missing it again in practice reopens the same moment.
+  const count = moments.length;
+  ({ moments } = await host.sync([{ id: uuid(), situation_id: 'agree', at: Date.now() }]));
+  assert.deepEqual([moments.length, moments.find(m => m.better === 'Estoy de acuerdo.').closed_at], [count, null]);
 });
 
 test('reporting ends the call and keeps them apart', async () => {
