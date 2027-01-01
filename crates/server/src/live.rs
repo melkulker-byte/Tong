@@ -1,7 +1,7 @@
 //! The shared state of a call: who's here, who agreed to record, and which goals are done.
 
 use crate::{App, auth::Player, calls::{self, Call}, error::Result, now};
-use axum::{extract::{Path, State, ws::{Message, WebSocket, WebSocketUpgrade}}, response::Response};
+use axum::{extract::{Path, State, ws::{Message, WebSocket, WebSocketUpgrade}}, http::HeaderMap, response::Response};
 use futures_util::{SinkExt, StreamExt};
 use sqlx::types::Json as Db;
 use std::{collections::HashMap, sync::Mutex, time::Duration};
@@ -128,8 +128,9 @@ async fn hear(app: &App, call: Uuid, me: Uuid, text: &str) -> Result<()> {
     Ok(())
 }
 
-pub async fn connect(State(app): State<App>, me: Player, Path(code): Path<String>, ws: WebSocketUpgrade) -> Result<Response> {
+pub async fn connect(State(app): State<App>, me: Player, Path(code): Path<String>, headers: HeaderMap, ws: WebSocketUpgrade) -> Result<Response> {
     let call = calls::mine(&app, &code, me.id).await?;
+    calls::still_allowed(&app, &call, &headers).await?;
     Ok(ws.max_message_size(4096).on_upgrade(move |socket| serve(app, call, me.id, socket)))
 }
 

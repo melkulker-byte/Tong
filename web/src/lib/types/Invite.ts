@@ -8,4 +8,8 @@ guest: string | null,
 /**
  * Is the other person sitting in the booth right now?
  */
-here: boolean, };
+here: boolean, 
+/**
+ * Tong put you together. Voice only, and no link to send.
+ */
+matched: boolean, };

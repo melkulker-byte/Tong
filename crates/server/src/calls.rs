@@ -1,5 +1,5 @@
-use crate::{App, auth::Player, error::{Error, Result, bad, too_many}, learn, limits, now};
-use axum::{Json, body::Bytes, extract::{Path, Query, State}, http::StatusCode};
+use crate::{App, auth::Player, error::{Error, Result, bad, too_many}, learn, limits, matching, now};
+use axum::{Json, body::Bytes, extract::{Path, Query, State}, http::{HeaderMap, StatusCode}};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use hmac::{Hmac, KeyInit, Mac};
 use serde_json::json;
@@ -32,11 +32,16 @@ pub struct Call {
     pub goals: Db<Vec<String>>,
     pub started_at: Option<i64>,
     pub ended_at: Option<i64>,
+    /// Tong put these two together. Nobody else can take a seat, and there's no camera.
+    pub matched: bool,
 }
 
 impl Call {
     pub fn recording(&self) -> bool {
         self.host_records && self.guest_records && self.started_at.is_some() && self.ended_at.is_none()
+    }
+    fn seats(&self, me: Uuid) -> bool {
+        self.host == Some(me) || self.guest == Some(me)
     }
     pub fn other(&self, me: Uuid) -> Option<Uuid> {
         if self.host == Some(me) { self.guest } else { self.host }
@@ -57,7 +62,7 @@ async fn by_code(app: &App, code: &str) -> Result<Call> {
 /// A call this player has a seat in. Anyone else hears that it doesn't exist.
 pub async fn mine(app: &App, code: &str, me: Uuid) -> Result<Call> {
     let c = by_code(app, code).await?;
-    if c.host == Some(me) || c.guest == Some(me) { Ok(c) } else { Err(Error::NotFound) }
+    if c.seats(me) { Ok(c) } else { Err(Error::NotFound) }
 }
 
 pub fn audio_dir(app: &App, call: Uuid) -> PathBuf {
@@ -75,7 +80,7 @@ pub struct Create {
 
 /// A booth this player already has a link to: first one where a friend is sitting, then one whose link nobody has used.
 async fn unused(app: &App, me: Uuid) -> Result<Option<Call>> {
-    let calls: Vec<Call> = sqlx::query_as("SELECT * FROM calls WHERE host = $1 AND started_at IS NULL AND ended_at IS NULL AND created_at > $2 ORDER BY created_at DESC")
+    let calls: Vec<Call> = sqlx::query_as("SELECT * FROM calls WHERE host = $1 AND NOT matched AND started_at IS NULL AND ended_at IS NULL AND created_at > $2 ORDER BY created_at DESC")
         .bind(me).bind(now() - limits::DAY).fetch_all(&app.db).await?;
     let waiting = calls.iter().find(|c| c.guest.is_some_and(|g| app.hub.here(c.id, g)));
     let Some(c) = waiting.or_else(|| calls.iter().find(|c| c.guest.is_none())) else { return Ok(None) };
@@ -84,10 +89,26 @@ async fn unused(app: &App, me: Uuid) -> Result<Option<Call>> {
     Ok(Some(c.clone()))
 }
 
-/// The conversation this player did least recently, on either side of the table.
-async fn least_recent(app: &App, me: Uuid) -> Result<&'static Mission> {
-    let done: Vec<(String, i64)> = sqlx::query_as("SELECT mission_id, max(started_at) FROM calls WHERE (host = $1 OR guest = $1) AND started_at IS NOT NULL GROUP BY mission_id").bind(me).fetch_all(&app.db).await?;
+/// The conversation these players did least recently, on either side of the table.
+pub async fn least_recent(app: &App, players: &[Uuid]) -> Result<&'static Mission> {
+    let done: Vec<(String, i64)> = sqlx::query_as("SELECT mission_id, max(started_at) FROM calls WHERE (host = ANY($1) OR guest = ANY($1)) AND started_at IS NOT NULL GROUP BY mission_id").bind(players).fetch_all(&app.db).await?;
     Ok(content::next_mission(&done.into_iter().collect()))
+}
+
+/// Refuses once today's calls are used up, by friends and matches together.
+pub async fn room_today(app: &App) -> Result<()> {
+    let all: i64 = sqlx::query_scalar("SELECT count(*) FROM calls WHERE created_at > $1").bind(now() - limits::DAY).fetch_one(&app.db).await?;
+    if all >= app.cfg.calls_per_day {
+        tracing::warn!("today's calls are used up");
+        return Err(too_many("Every booth is taken today. Practice on your own, and try again tomorrow."));
+    }
+    Ok(())
+}
+
+/// 60 bits, without letters that look alike.
+pub fn new_code() -> String {
+    const LETTERS: &[u8; 32] = b"abcdefghjkmnpqrstuvwxyz234567899";
+    rand::random::<[u8; 12]>().iter().map(|b| LETTERS[(b % 31) as usize] as char).collect()
 }
 
 pub async fn create(State(app): State<App>, me: Player, Json(b): Json<Create>) -> Result<Json<Invite>> {
@@ -95,42 +116,43 @@ pub async fn create(State(app): State<App>, me: Player, Json(b): Json<Create>) -
         Some(id) => content::mission(id).ok_or(NO_MISSION)?,
         None => match unused(&app, me.id).await? {
             Some(c) => return Ok(Json(describe(&app, c, Some(me.id)).await?)),
-            None => least_recent(&app, me.id).await?,
+            None => least_recent(&app, &[me.id]).await?,
         },
     };
-    let (mine, all): (i64, i64) = sqlx::query_as("SELECT count(*) FILTER (WHERE host = $1), count(*) FROM calls WHERE created_at > $2").bind(me.id).bind(now() - limits::DAY).fetch_one(&app.db).await?;
+    let mine: i64 = sqlx::query_scalar("SELECT count(*) FROM calls WHERE host = $1 AND NOT matched AND created_at > $2").bind(me.id).bind(now() - limits::DAY).fetch_one(&app.db).await?;
     if mine >= CALLS_EACH {
         return Err(too_many("That’s a lot of invites for one day. Try again tomorrow."));
     }
-    if all >= app.cfg.calls_per_day {
-        tracing::warn!("today's calls are used up");
-        return Err(too_many("Every booth is taken today. Practice on your own, and try again tomorrow."));
-    }
-    // 60 bits, without letters that look alike.
-    const LETTERS: &[u8; 32] = b"abcdefghjkmnpqrstuvwxyz234567899";
-    let code: String = rand::random::<[u8; 12]>().iter().map(|b| LETTERS[(b % 31) as usize] as char).collect();
+    room_today(&app).await?;
+    let code = new_code();
     sqlx::query("INSERT INTO calls (id, code, mission_id, host, created_at) VALUES ($1, $2, $3, $4, $5)")
         .bind(Uuid::new_v4()).bind(&code).bind(&m.id).bind(me.id).bind(now()).execute(&app.db).await?;
-    Ok(Json(Invite { code, mission_id: m.id.clone(), host: me.name, mine: true, open: true, guest: None, here: false }))
+    Ok(Json(Invite { code, mission_id: m.id.clone(), host: me.name, mine: true, open: true, guest: None, here: false, matched: false }))
 }
 
 async fn describe(app: &App, c: Call, me: Option<Uuid>) -> Result<Invite> {
+    // Neither of two matched people invited the other, so each sees the other as the host.
+    let mine = c.host == me && !c.matched;
+    let inviter = if c.host == me && c.matched { c.guest } else { c.host };
     let name = async |id: Option<Uuid>| sqlx::query_scalar::<_, String>("SELECT name FROM players WHERE id = $1").bind(id).fetch_optional(&app.db).await;
-    let host = name(c.host).await?.ok_or(Error::NotFound)?;
-    let mine = c.host == me;
-    let seated = mine || (me.is_some() && c.guest == me);
+    let host = name(inviter).await?.ok_or(Error::NotFound)?;
+    let seated = me.is_some_and(|id| c.seats(id));
     Ok(Invite {
         host, mine,
+        matched: c.matched,
         open: c.ended_at.is_none() && (seated || c.guest.is_none()),
         guest: if mine { name(c.guest).await? } else { None },
-        here: (if mine { c.guest } else { c.host }).is_some_and(|other| app.hub.here(c.id, other)),
+        here: (if mine { c.guest } else { inviter }).is_some_and(|other| app.hub.here(c.id, other)),
         code: c.code, mission_id: c.mission_id,
     })
 }
 
 pub async fn invite(State(app): State<App>, me: Option<OptionalPlayer>, Path(code): Path<String>) -> Result<Json<Invite>> {
-    let c = by_code(&app, &code).await?;
-    Ok(Json(describe(&app, c, me.map(|p| p.0.id)).await?))
+    let (c, me) = (by_code(&app, &code).await?, me.map(|p| p.0.id));
+    if c.matched && !me.is_some_and(|id| c.seats(id)) {
+        return Err(Error::NotFound);
+    }
+    Ok(Json(describe(&app, c, me).await?))
 }
 
 #[derive(serde::Deserialize)]
@@ -149,7 +171,7 @@ pub async fn change(State(app): State<App>, me: Player, Path(code): Path<String>
         return Err(ENDED);
     }
     // Checked and changed in one step, so it can't change under someone who is just sitting down.
-    let changed: Option<Call> = sqlx::query_as("UPDATE calls SET mission_id = $2, goals = '[]' WHERE id = $1 AND guest IS NULL AND started_at IS NULL AND ended_at IS NULL RETURNING *")
+    let changed: Option<Call> = sqlx::query_as("UPDATE calls SET mission_id = $2, goals = '[]' WHERE id = $1 AND NOT matched AND guest IS NULL AND started_at IS NULL AND ended_at IS NULL RETURNING *")
         .bind(c.id).bind(&m.id).fetch_optional(&app.db).await?;
     let c = changed.ok_or(Error::Refused(StatusCode::CONFLICT, "Your friend has taken their seat, so the conversation is set."))?;
     app.hub.changed(c.id);
@@ -180,8 +202,10 @@ fn livekit_token(app: &App, who: serde_json::Value, video: serde_json::Value) ->
     format!("{body}.{}", URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes()))
 }
 
-fn seat_token(app: &App, me: &Player, room: Uuid) -> String {
-    livekit_token(app, json!({ "id": me.id, "name": me.name }), json!({ "room": room, "roomJoin": true, "canPublish": true, "canSubscribe": true, "canPublishData": false, "canPublishSources": ["camera", "microphone"] }))
+/// LiveKit itself turns away any track that isn't listed here, whatever the page tries.
+fn seat_token(app: &App, me: &Player, c: &Call) -> String {
+    let sources: &[&str] = if c.matched { &["microphone"] } else { &["camera", "microphone"] };
+    livekit_token(app, json!({ "id": me.id, "name": me.name }), json!({ "room": c.id, "roomJoin": true, "canPublish": true, "canSubscribe": true, "canPublishData": false, "canPublishSources": sources }))
 }
 
 /// Closes the video room itself, so nobody can stay on, unseen and on our bill, after a call ends.
@@ -198,12 +222,25 @@ async fn close_room(app: App, room: Uuid) {
     }
 }
 
-pub async fn join(State(app): State<App>, me: Player, Path(code): Path<String>) -> Result<Json<Seat>> {
+/// Turning matching off, or changing the testers' code, also ends the calls it made.
+pub async fn still_allowed(app: &App, c: &Call, headers: &HeaderMap) -> Result<()> {
+    if c.matched && c.ended_at.is_none() && !matching::allowed(app, headers) {
+        finish(app, c.id, None).await?;
+        return Err(ENDED);
+    }
+    Ok(())
+}
+
+pub async fn join(State(app): State<App>, me: Player, headers: HeaderMap, Path(code): Path<String>) -> Result<Json<Seat>> {
     let mut c = by_code(&app, &code).await?;
+    if c.matched && !c.seats(me.id) {
+        return Err(Error::NotFound);
+    }
     if c.ended_at.is_some() {
         return Err(ENDED);
     }
-    if c.host != Some(me.id) && c.guest != Some(me.id) {
+    still_allowed(&app, &c, &headers).await?;
+    if !c.seats(me.id) {
         let taken = Error::Refused(StatusCode::CONFLICT, "This seat is taken.");
         let blocked: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM blocks WHERE (blocker = $1 AND blocked = $2) OR (blocker = $2 AND blocked = $1))").bind(me.id).bind(c.host).fetch_one(&app.db).await?;
         // Someone who was blocked sees the same message as anyone else.
@@ -214,7 +251,7 @@ pub async fn join(State(app): State<App>, me: Player, Path(code): Path<String>) 
         c = sqlx::query_as("UPDATE calls SET guest = $2 WHERE id = $1 AND guest IS NULL AND host IS NOT NULL RETURNING *").bind(c.id).bind(me.id).fetch_optional(&app.db).await?.ok_or(taken)?;
         app.hub.changed(c.id);
     }
-    Ok(Json(Seat { call_id: c.id, mission_id: c.mission_id, url: app.cfg.livekit_url.clone(), token: seat_token(&app, &me, c.id) }))
+    Ok(Json(Seat { call_id: c.id, token: seat_token(&app, &me, &c), mission_id: c.mission_id, url: app.cfg.livekit_url.clone() }))
 }
 
 #[derive(serde::Deserialize)]
@@ -308,16 +345,22 @@ pub async fn help(State(app): State<App>, me: Player, Path(code): Path<String>) 
     Ok(Json(Help { exercise, live: live.is_some() }))
 }
 
-/// Ends the call for both people and queues the recap.
-pub async fn finish(app: &App, id: Uuid) -> Result<()> {
+/// Ends the call for both people and queues the recap. `by` is whoever chose to.
+pub async fn finish(app: &App, id: Uuid, by: Option<Uuid>) -> Result<()> {
     let mut tx = app.db.begin().await?;
-    let ended: Option<Option<i64>> = sqlx::query_scalar("UPDATE calls SET ended_at = $2 WHERE id = $1 AND ended_at IS NULL RETURNING started_at").bind(id).bind(now()).fetch_optional(&mut *tx).await?;
-    if let Some(Some(_)) = ended {
+    let ended: Option<Call> = sqlx::query_as("UPDATE calls SET ended_at = $2 WHERE id = $1 AND ended_at IS NULL RETURNING *").bind(id).bind(now()).fetch_optional(&mut *tx).await?;
+    if ended.as_ref().is_some_and(|c| c.started_at.is_some()) {
         crate::jobs::queue(&mut tx, id).await?;
     }
     tx.commit().await?;
-    if ended.is_some() {
+    if let Some(c) = ended {
         tokio::spawn(close_room(app.clone(), id));
+        if c.matched && c.started_at.is_none() {
+            // Someone who came and sat here alone goes first when they look again.
+            for p in [c.host, c.guest].into_iter().flatten().filter(|p| by != Some(*p) && app.hub.here(id, *p)) {
+                matching::owe(app, p).await;
+            }
+        }
     }
     app.wake.notify_one();
     app.hub.changed(id);
@@ -325,7 +368,7 @@ pub async fn finish(app: &App, id: Uuid) -> Result<()> {
 }
 
 pub async fn end(State(app): State<App>, me: Player, Path(code): Path<String>) -> Result<StatusCode> {
-    finish(&app, mine(&app, &code, me.id).await?.id).await?;
+    finish(&app, mine(&app, &code, me.id).await?.id, Some(me.id)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -340,11 +383,12 @@ pub async fn report(State(app): State<App>, me: Player, Path(code): Path<String>
     let c = mine(&app, &code, me.id).await?;
     let other = c.other(me.id).ok_or(bad("Nobody else is in this call."))?;
     sqlx::query("INSERT INTO blocks (blocker, blocked) VALUES ($1, $2) ON CONFLICT DO NOTHING").bind(me.id).bind(other).execute(&app.db).await?;
+    matching::part(&app, me.id, other).await;
     if !b.reason.trim().is_empty() {
         let reason: String = b.reason.chars().take(1000).collect();
         sqlx::query("INSERT INTO reports (call_id, reporter, reported, reason, created_at) VALUES ($1, $2, $3, $4, $5)").bind(c.id).bind(me.id).bind(other).bind(reason).bind(now()).execute(&app.db).await?;
         tracing::warn!(call = %c.id, "a player was reported");
     }
-    finish(&app, c.id).await?;
+    finish(&app, c.id, Some(me.id)).await?;
     Ok(StatusCode::NO_CONTENT)
 }

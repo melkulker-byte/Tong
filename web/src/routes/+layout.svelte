@@ -6,6 +6,7 @@
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import Icon from '#lib/Icon.svelte';
+	import Looking from '#lib/Looking.svelte';
 	import Monogram from '#lib/diner/Monogram.svelte';
 	import Sound from '#lib/diner/Sound.svelte';
 	import { audible, listenToControls } from '#lib/diner/audio.js';
@@ -16,7 +17,7 @@
 
 	const tabs = [['/', 'home', 'Home'], ['/practice', 'practice', 'Practice'], ['/talks', 'talks', 'Talks']] as const;
 	const at = $derived(page.url.pathname);
-	const calling = $derived(at.startsWith('/booth/'));
+	const calling = $derived(at.startsWith('/booth/') || at === '/partner');
 	const demo = $derived(at === '/demo');
 	const index = $derived(tabs.findIndex(([href]) => href === '/' ? at === '/' || at === '/invite' : at.startsWith(href)));
 	const tab = $derived(tabs[index]?.[0] === at ? tabs[index] : null);
@@ -137,6 +138,7 @@
 		{/each}
 	</nav>
 {/if}
+<Looking {at} />
 {#if demo}
 	{@render children()}
 {:else}
