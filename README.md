@@ -46,10 +46,12 @@ npm --prefix web run build; npm --prefix web run test:invite; npm --prefix web r
 npm --prefix web run test:next
 ```
 
-`test:invite` goes from Home to a sent link in Chrome, and `test:partner` takes two people from Home to the same booth. `test:seat` saves a seat on a recap and finds it on the partner's Home. `test:home` goes through everything Home can put first, on a phone and without signal. They need the database but not LiveKit. `npm test` opens two Chrome browsers that call each other, and needs LiveKit running. `test:next` checks the order on Home by itself and needs nothing. Before changing the tutor model, run the judgement test in [ai.rs](crates/server/src/ai.rs): it fails if the model corrects good Spanish.
+`test:invite` goes from Home to a sent link in Chrome, and `test:partner` takes two people from Home to the same booth. `test:seat` saves a seat on a recap and finds it on the partner's Home. `test:home` goes through everything Home can put first, on a phone and without signal. `node --test web/tests/privacy.test.mjs` checks the privacy page. They need the database but not LiveKit. `npm test` opens two Chrome browsers that call each other, and needs LiveKit running. `test:next` checks the order on Home by itself and needs nothing. Before changing the tutor model, run the judgement test in [ai.rs](crates/server/src/ai.rs): it fails if the model corrects good Spanish.
 
 After changing a type in `crates/core`, run `cargo test -p tong-core --features ts` to update the web app's copy. After changing rules or content, run `npm --prefix web run wasm`.
 
 ## Your data
 
 Audio is saved only when both people say yes. It's deleted once the recap is written, or as soon as either person says no. Deleting your data in the app also removes your words from your friends' recaps. Who Tong offered you as a partner, even if you skipped, is kept for a day so you don't meet twice in it. Your answer to "Talk to them again?" stays with the call, and the other person sees it only if you both say yes. When you save someone a seat, we keep who it was for and when. If either of you deletes their data, the seat closes. Which recaps you've opened is kept only on your device, and deleting your data clears it.
+
+The app's own page, `/privacy`, tells people all of this and names every service. Change it whenever you change what Tong saves, sends or deletes. Nothing goes online until [contact.ts](web/src/lib/contact.ts) has a real address for people to write to.

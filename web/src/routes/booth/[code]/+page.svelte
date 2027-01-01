@@ -7,6 +7,7 @@
 	import Goals from '#lib/Goals.svelte';
 	import Hello from '#lib/Hello.svelte';
 	import Icon from '#lib/Icon.svelte';
+	import PrivacyLink from '#lib/PrivacyLink.svelte';
 	import SendLink from '#lib/SendLink.svelte';
 	import { api, ApiError } from '#lib/api.ts';
 	import { Call } from '#lib/call.svelte.ts';
@@ -23,6 +24,8 @@
 	import type { Invite } from '#lib/types/Invite.ts';
 
 	const code = page.params.code!;
+	/** Said wherever someone is asked to record. The privacy page names the same companies. */
+	const HANDLED = 'To write it, OpenRouter passes the sound to Cohere and the words to a company that runs Qwen. We ask for companies that don’t keep them.';
 	let invite = $state<Invite | null>(null), oops = $state(''), gone = $state(false), taken = $state(false);
 	const mission = $derived(missions.find((m) => m.id === (call?.live?.mission_id ?? invite?.mission_id)));
 	/** The host's link still needs someone, so they can send it and change the conversation. */
@@ -301,7 +304,8 @@
 			<Conversation {mission} intro={invite.mine ? '' : `With ${invite.host}. `} disabled={sitting} change={empty ? change : undefined} />
 			<p class="who" role="status">{#if invite.guest}{invite.guest} {invite.here ? 'is here.' : 'has the other seat.'}{:else if invite.mine && invite.saved_for}This seat is saved for {invite.saved_for}.{:else if !invite.mine}{invite.host} {invite.here ? 'is here.' : 'isn’t here yet. You can sit down and wait.'}{/if}</p>
 			{#if blocked}<p class="oops" role="alert">{blocked}</p><button class="ghost" onclick={look}>Try again</button>{/if}
-			<label class="check"><input type="checkbox" checked={record} disabled={sitting} onchange={(e) => agree(e.currentTarget.checked)} /><span><b>Record our voices for a recap</b>Only if you both say yes. Services we rent turn it into text and don’t keep it. We delete the audio once the recap is written.</span></label>
+			<label class="check"><input type="checkbox" checked={record} disabled={sitting} onchange={(e) => agree(e.currentTarget.checked)} /><span><b>Record our voices for a recap</b>Only if you both say yes. {HANDLED} We delete the audio once the recap is written.</span></label>
+			<p class="fine"><PrivacyLink /></p>
 			{#if oops}<p class="oops" role="alert">{oops}</p>{/if}
 			<div class={['go', { both: sendable }]}>
 				{#if sendable}<SendLink code={invite.code} sent={() => { if (!checked) void look(); }} />{/if}
@@ -358,13 +362,13 @@
 			{#if call.needsTap}<button class="cta" onclick={call.hear}>Tap to hear {them?.name ?? 'the call'}</button>{/if}
 			{#if !list && asking && !help && !call.needsTap}
 				<div class="ask" role="group" aria-label="Recording request">
-					<p>{them?.name} would like a recap. Record both voices? {invite.matched ? 'Services we rent turn it into text and don’t keep it. ' : ''}We delete the audio afterwards.</p>
+					<p>{them?.name} would like a recap. Record both voices? {invite.matched ? `${HANDLED} ` : ''}We delete the audio afterwards. <PrivacyLink text="Who handles it?" /></p>
 					<button class="ghost" onclick={() => agree(false)}>No thanks</button>
 					<button class="ghost" onclick={() => agree(true)}>Yes, record</button>
 				</div>
 			{:else if offering && !list && !help}
 				<div class="ask" role="group" aria-label="Recording">
-					<p>Record both voices for a recap? Only if {them?.name} says yes too. Services we rent turn it into text and don’t keep it. We delete the audio afterwards.</p>
+					<p>Record both voices for a recap? Only if {them?.name} says yes too. {HANDLED} We delete the audio afterwards. <PrivacyLink text="Who handles it?" /></p>
 					<button class="ghost" onclick={() => (offering = false)}>No thanks</button>
 					<button class="ghost" onclick={() => agree(true)}>Yes, ask</button>
 				</div>
@@ -475,6 +479,8 @@
 	.ctl .end { background: var(--stop); }
 	.ctl .end:hover { background: #b92c1c !important; }
 	.ask .ghost { min-height: 44px; font-size: 15px; padding-inline: 12px; }
+	/* Its own line, and tall, so a tap that misses it can't answer the question below. */
+	.ask p :global(a) { display: flex; align-items: center; width: fit-content; min-height: 44px; margin-bottom: -6px; }
 	.hint { width: 100%; max-width: 560px; padding: 20px; border-radius: 26px; background: var(--cream); color: var(--ink); animation: in .35s cubic-bezier(.2, 1, .3, 1); }
 	@keyframes in { from { transform: translateY(24px); opacity: 0; } }
 	.hint p { font-weight: 650; color: #685a4a; }

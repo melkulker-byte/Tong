@@ -2,6 +2,7 @@
 	import Cups from '#lib/diner/Cups.svelte';
 	import HapticToggle from '#lib/diner/HapticToggle.svelte';
 	import Icon from '#lib/Icon.svelte';
+	import PrivacyLink from '#lib/PrivacyLink.svelte';
 	import { deleteMe, store } from '#lib/store.svelte.ts';
 	import { count } from '#lib/time.ts';
 	const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -47,6 +48,7 @@
 		<a class="cta" href="/practice">Practice</a>
 		<HapticToggle />
 	{/if}
+	<p class="fine"><PrivacyLink /></p>
 	{#if oops}<p class="oops" role="alert">{oops}</p>{/if}
 </div>
 
@@ -63,6 +65,7 @@
 	.week .on i { background: var(--lamp); color: var(--night); }
 	.page > p { font-size: 16px; }
 	.page:not(.welcome) > p { padding: 4px 12px; }
+	.page:not(.welcome) > .fine { margin-left: -4px; padding: 0; }
 	.danger, .danger:hover:enabled { background-color: var(--stop); color: #fff; }
 	.remove { justify-self: start; font-size: 16px; color: #ffb8a6; font-weight: 540; min-height: 44px; padding-inline: 12px; background: transparent; }
 	@media (max-width: 360px) {
