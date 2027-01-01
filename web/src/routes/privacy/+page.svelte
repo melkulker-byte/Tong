@@ -48,8 +48,8 @@
 	<ul>
 		<li>Only sound, only if you both say yes.</li>
 		<li>Either of you can stop mid-call. That deletes the audio, not help you got.</li>
-		<li><b>Help me</b> may send the last 15 seconds of both voices.</li>
-		<li>We delete the audio once the recap is written, or after three failed tries. <b>The words stay in both your recaps.</b></li>
+		<li>While recording, <b>Help me</b> may send the last 15 seconds of both voices.</li>
+		<li>We delete the audio once the recap is written, or after three failed tries. <b>The words stay in both recaps.</b></li>
 		<li>The other person sees your yes or no, never your corrections.</li>
 	</ul>
 
@@ -64,7 +64,7 @@
 	</ul>
 	<p>Wait for unfinished recaps first, or theirs could keep your words.</p>
 	<p>Delete <b>before</b> clearing your browser or changing phones. You can’t get back in.</p>
-	<p>Never gave a name? Just clear your browser’s data.</p>
+	<p>Never gave a name? Clear your browser’s data.</p>
 
 	<h2>What we don’t do yet</h2>
 	<ul>
