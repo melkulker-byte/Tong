@@ -1,14 +1,15 @@
 <script>
   import { Mic, MicOff, Video, VideoOff, ArrowRight, Shield } from '@lucide/svelte'
-  import { target, profile, popup, go, rated, arriving, reveal } from './store'
+  import { page, target, profile, popup, go, rated, arriving, reveal } from './store'
   import { ease } from '../diner/flight/motion'
   import Art from './Art.svelte'
   let { mission, peer, goal } = $props()
 
   // Leave the portrait in place for the iris. Lettering only appears
   // once the moving rim has passed it, even if the film dropped a frame.
-  const identity = $derived($arriving ? ease($reveal, 0.74, 0.99) : 1)
-  const briefing = $derived($arriving ? ease($reveal, 0.47, 0.89) : 1)
+  const progress = $derived($page === 'Queue' ? 0 : $arriving ? $reveal : 1)
+  const identity = $derived(ease(progress, 0.74, 0.99))
+  const briefing = $derived(ease(progress, 0.47, 0.89))
   function join() {
     $profile.won = false
     $profile.timedOut = false
@@ -245,8 +246,8 @@
     }
   }
   @media (max-height: 750px) {
-    :global(.world .stage[data-view='Lobby']) { padding-block: 6px max(10px, env(safe-area-inset-bottom)); }
-    :global(.world .stage[data-view='Lobby'] .back) { margin-bottom: 12px; }
+    :global(.world .stage.prejoin) { padding-block: 6px max(10px, env(safe-area-inset-bottom)); }
+    :global(.world .stage.prejoin .back) { margin-bottom: 12px; }
     .lobby { gap: 14px; }
     .match { gap: 15px; padding-bottom: 14px; }
     .portrait :global(.face) { width: 63px !important; }
@@ -270,13 +271,13 @@
     .report { margin-top: -6px; }
   }
   @media (max-height: 510px) and (min-width: 521px) {
-    :global(.world .stage[data-view='Lobby']) {
+    :global(.world .stage.prejoin) {
       max-width: 850px;
       padding: 6px 0;
       margin-inline: auto;
       width: min(calc(100% - 2 * var(--g)), 850px);
     }
-    :global(.world .stage[data-view='Lobby'] .back) {
+    :global(.world .stage.prejoin .back) {
       position: absolute;
       top: 6px;
     }

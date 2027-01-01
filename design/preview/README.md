@@ -33,16 +33,16 @@ The demo subscription in [matchmaking.js](../../web/src/lib/demo/matchmaking.js)
 ## Explore the product
 
 - **Talk** lets you set mic, video and recap preferences in the lobby. In the booth, tap a caption to hear Spanish, try **Rescue** for progressively stronger help or **Demo reply** to continue. End the conversation to review it and save a correction.
-- **Solo** offers six quiet exercises. **Puzzles** asks for a spoken reply with a target phrase. Edit the sample transcript to see how the feedback and puzzle rating respond.
+- **Solo** offers six quiet exercises. Two jigsaw pieces snap together on **Puzzles**, where you give a spoken reply with a target phrase. Edit the sample transcript to see how the feedback and puzzle rating respond.
 - **Duels** has a voice-note inbox, retakes and replay. **Ranked** switches speakers on a timer, confirms an early pass and keeps coaching out of the match.
-- **Moments** reopens saved phrases. **Mentor** offers example coaching about a moment or a learner's progress. **Friends** opens with a toast between two coffee mugs. Invite a friend, schedule practice or start a demo call.
+- A film reel spins up on **Moments**, where you can replay saved phrases. **Mentor** offers example coaching about a moment or a learner's progress. **Friends** opens with a toast between two coffee mugs. Invite a friend, schedule practice or start a demo call.
 - Swipe the home screen, use the arrow keys or select a mode in the dock. On a phone, the header menu opens the other destinations. The avatar opens progress, onboarding and settings.
 
 ## Scope
 
 Spanish is the sample course. Partners, dialogue, recordings, video, coaching, ratings, safety decisions, invitations and purchases are simulated. The preview never asks for a camera or microphone. Spanish playback uses an available browser speech voice. Demo preferences and progress live under `tong.diner.v1` where storage is available. The effects switch uses `tong.sound` across views on the same origin. Personal practice, consent, calls and recaps stay separate. There is no external matching service, AI call, payment or production account.
 
-See the [art and motion notes](ART.md) for the design references, assets and rendering approach.
+See the [art and motion notes](ART.md) for the assets and rendering approach and the [viewing list](MOTION.md) for the motion and sound studies.
 
 ## Run the checks
 
@@ -51,9 +51,10 @@ Install Chrome and run the dev server for the interactive tests. To target the p
 | Command | Coverage |
 | --- | --- |
 | `npm test` | Camera continuity, booth selection, guest timing, adaptive quality and the main user journeys at 1440 × 900 and 390 × 844. |
-| `npm run test:flight` | Widths from 320 to 1920, frame-by-frame window and portrait continuity, early and late results, cancellation, backgrounding, keyboard navigation, rotation while paused, reduced motion and vector refraction. |
+| `npm run test:accents` | Checks the timing of the puzzle snap, film reel and cups on desktop and phone, including interruption, mute and reduced motion. Use `WEBKIT=1` for WebKit. |
+| `npm run test:flight` | Widths from 320 to 1920, frame-by-frame window and portrait continuity, early and late results, cancellation, backgrounding, keyboard navigation, rotation while paused, reduced motion, WebGL context loss and vector refraction. |
 | `WEBKIT=1 npm run test:flight` | Same checks in Playwright WebKit. Install that engine first with `npx playwright-core install webkit`. |
-| `npm run test:pace` | Measures live browser frame intervals for the whole queue and the match separately. Run after a build. Set `WEBKIT=1` for WebKit or `CPU_SLOWDOWN=6` for a throttled Chrome run. |
+| `npm run test:pace` | Measures browser frame intervals for the approach, doorway, aisle, booth turn and reveal. Run after a build. Set `WEBKIT=1` for WebKit, `CPU_SLOWDOWN=6` for throttled Chrome or `SOFTWARE=1` for Chrome without GPU acceleration. |
 | `npm run record` | Builds and records the desktop and phone cuts with FFmpeg and WebGL 2 in Chrome. Pass `-- phone` or `-- desktop` to record one. |
 
 Captures go to the ignored `checks/` directory. The recorder advances the actual preview at 60 frames per second and renders its Web Audio graph offline against the same clock. Each frame can take as long as needed to encode. Measure live performance separately. Phone captures use a touch-enabled browser viewport and do not establish physical device performance.

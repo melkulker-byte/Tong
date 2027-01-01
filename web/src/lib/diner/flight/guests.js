@@ -1,5 +1,6 @@
 import { mix, tables } from './motion'
 import { pose } from './story'
+import { paint } from './paint'
 
 // Side-profile paper puppets. Coordinates for one seated guest are relative
 // to the tabletop. The second guest uses the same skeleton, facing inward.
@@ -232,7 +233,7 @@ function arm(p, act, guest, detail, drink) {
   c.restore()
 }
 
-export function guests(p, id, t, detail) {
+function pair(p, id, t, detail) {
   const { c, path, line, ellipse } = p
   for (let i = 0; i < 2; i++) {
     const guest = cast.get(id)[i]
@@ -257,4 +258,29 @@ export function guests(p, id, t, detail) {
     arm(p, act, guest, detail, id % 3 === i)
     c.restore()
   }
+}
+
+// At the far end each face occupies only a few pixels. Update the cutouts
+// on staggered clocks but move their planes with the camera every frame.
+// Close pairs retain full articulation, including eyes, fingers and cups.
+const distant = new Map()
+export function guests(p, id, t, scale, low) {
+  if (scale > (low ? 0.74 : 0.52)) return pair(p, id, t, true)
+  const beat = Math.floor(t * (low ? 12 : 20) + id * 0.618)
+  let cell = distant.get(id)
+  if (!cell) {
+    const sheet = document.createElement('canvas')
+    sheet.width = 324
+    sheet.height = 156
+    cell = { sheet, painter: paint(sheet.getContext('2d')) }
+    cell.painter.c.setTransform(1.2, 0, 0, 1.2, -138, 252)
+    distant.set(id, cell)
+  }
+  if (cell.beat !== beat || cell.low !== low) {
+    cell.painter.c.clearRect(115, -210, 270, 130)
+    pair(cell.painter, id, t, !low)
+    cell.beat = beat
+    cell.low = low
+  }
+  p.c.drawImage(cell.sheet, 115, -210, 270, 130)
 }

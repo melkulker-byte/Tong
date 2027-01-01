@@ -1,195 +1,160 @@
 import { ease, mix } from './motion'
+import { focus, sculpture, vertexSize } from './ribbons.js'
 
-const tau = Math.PI * 2
-
-// Follow the logarithmic seams of the shader with three swept paths.
-// The picture lives in a unit circle measured in screen diagonals.
-function fold(c, t, i, lines) {
-  const turn = i * tau / 3 + t * 0.78
-  const seam = new Path2D(), sheet = new Path2D(), track = new Path2D()
-  const steps = 68
-  for (let j = 0; j <= 2 * steps; j++) {
-    const back = j > steps
-    const u = back ? 2 - j / steps : j / steps
-    const r = u * u
-    const angle = turn - 1.12 * Math.log(0.028 + r)
-    const theta = angle - 0.19 * Math.sin(2 * angle + 1.2 * t) - 0.06 * Math.cos(5 * angle - r * 3.7)
-    if (!back) {
-      seam.lineTo(r * Math.cos(theta), r * Math.sin(theta))
-      const a = theta + 0.075 + 0.046 * Math.sin(u * 9.7 + t)
-      track.lineTo(r * Math.cos(a), r * Math.sin(a))
-    }
-    const b = back ? theta + 1.29 + 0.28 * Math.sin(u * 12.3 + 3 * i - t) : theta
-    sheet.lineTo(r * Math.cos(b), r * Math.sin(b))
-  }
-  sheet.closePath()
-  const a = turn + 0.43
-  const x = Math.cos(a), y = Math.sin(a)
-  const g = c.createRadialGradient(0.14 * x - 0.17 * y, 0.14 * y + 0.17 * x, 0,
-    -0.25 * x + 0.12 * y, -0.25 * y - 0.12 * x, 0.82)
-  const colors = [
-    [0, '#6a585aa6'], [0.13, '#f1d8cbc9'], [0.29, '#fffce9d9'], [0.32, '#fff1dfed'],
-    [0.34, '#6d5d594a'], [0.39, '#63575ab0'], [0.445, '#ffe3d1c7'], [0.49, '#fffcf7e0'],
-    [0.516, '#fff7ecd8'], [0.533, '#e3c3b697'], [0.627, '#69544ea4'], [0.72, '#edd7c698'],
-    [0.74, '#fffff6db'], [0.83, '#af958dad'], [1, '#443431a6'],
-  ]
-  for (const [position, color] of colors) g.addColorStop(position, color)
-  c.fillStyle = g
-  c.fill(sheet)
-  c.lineWidth = 0.0011
-  c.strokeStyle = '#fffcf1c4'
-  c.stroke(sheet)
-  c.save()
-  c.translate(.008 * x, .008 * y)
-  c.rotate(0.39 + .057 * Math.cos(2.7 * t + i))
-  c.scale(1.1, 0.81)
-  c.globalAlpha *= 0.55
-  c.fill(sheet)
-  c.stroke(sheet)
-  c.restore()
-  c.save()
-  c.lineWidth = 0.009
-  c.strokeStyle = '#fff1dd59'
-  c.stroke(seam)
-  c.rotate(-0.025)
-  c.lineWidth = 0.0013
-  c.strokeStyle = '#ffe6cecc'
-  c.stroke(seam)
-  if (lines) {
-    c.rotate(-0.034)
-    c.lineWidth = 0.00086
-    c.strokeStyle = '#fff6df8f'
-    c.stroke(seam)
-    c.setLineDash([0.0038, 0.0095])
-    c.lineWidth = 0.0018
-    c.strokeStyle = '#fffdf5'
-    c.stroke(track)
-  }
-  c.restore()
-}
-
-function outline(t, r, rad, flat, settle, slim) {
-  const shape = new Path2D()
-  const bloom = 1 - ease(t, 0.71, 0.93)
-  for (let i = 0; i < 150; i++) {
-    const a = (i * tau) / 150
-    const angle = a + Math.log(0.028 + r) * 1.12 - t * 0.78 + 0.22 * Math.sin(2 * a + t)
-    const crest = 0.5 + 0.5 * Math.cos(3 * angle)
-    const petal = 0.74 + 0.53 * crest * crest + 0.161 * Math.cos(2 * angle - 0.4) + 0.06 * Math.sin(7 * angle)
-    const span = mix(r * mix(1, petal, bloom), (slim ? 1.29 : 2.31) * rad, settle)
-    shape.lineTo(span * Math.cos(a), span * Math.sin(a) / flat)
-  }
-  shape.closePath()
-  return shape
-}
-
-// Lightweight alternative for devices that cannot create a hardware GL
-// surface. Clipped, reflected copies of the live image follow a moving rim.
+// Keep the same projected rails, pivot and timing on hardware without GL.
+// Draw the edges directly so subpixel ribbons stay legible on small screens.
 export function mercury2d(surface) {
   const c = surface.getContext('2d')
-  let reflection
-  function mirrored(scene) {
-    const tile = document.createElement('canvas')
-    const k = Math.min(1, Math.sqrt(330000 / (scene.width * scene.height)))
-    const a = Math.round(k * scene.width),
-      b = Math.round(k * scene.height)
-    tile.width = a * 2
-    tile.height = b * 2
-    const g = tile.getContext('2d', { alpha: false })
-    for (const sx of [-1, 1]) {
-      for (const sy of [-1, 1]) {
-        g.setTransform(sx, 0, 0, sy, a, b)
-        g.drawImage(scene, 0, 0, a, b)
+  const mesh = sculpture()
+  const step = vertexSize * 2
+  let white, weight, stroke
+
+  function draw(data, start, end, material) {
+    const middle = start + step * Math.floor((end - start) / step / 2)
+    const last = end - step
+    const x = data[start],
+      y = data[start + 1]
+    c.globalAlpha = data[middle + 5]
+    c.beginPath()
+    if (material < 3) {
+      for (let i = start; i < end; i += step) c.lineTo(data[i], data[i + 1])
+      if (material === 0) {
+        for (let i = end - vertexSize; i > start; i -= step) c.lineTo(data[i], data[i + 1])
+        c.closePath()
+        const metal = c.createLinearGradient(x, y, data[last], data[last + 1])
+        const at = 0.43 + 0.19 * Math.sin(data[start + 4] + data[middle + 8] * 4)
+        metal.addColorStop(0, '#ffebd766')
+        metal.addColorStop(0.13, '#fffbf6bf')
+        metal.addColorStop(at - 0.094, '#95858091')
+        metal.addColorStop(at - 0.026, '#342625ed')
+        metal.addColorStop(at, '#ffcf9bbf')
+        metal.addColorStop(at + 0.056, '#fffefbfe')
+        metal.addColorStop(at + 0.123, '#e1dac5a0')
+        metal.addColorStop(at + 0.19, '#edccc990')
+        metal.addColorStop(0.86, '#482c296d')
+        metal.addColorStop(1, '#fff8df6a')
+        c.fillStyle = metal
+        c.fill()
+        c.strokeStyle = '#fffef5be'
+        c.lineWidth = weight * 0.8
+      } else {
+        c.strokeStyle = stroke
+        c.lineWidth = weight
+        if (material === 2) c.setLineDash([weight * 1.4, weight * 5])
+      }
+      c.stroke()
+      if (material === 2) c.setLineDash([])
+    } else {
+      const w = data[end - vertexSize] - x,
+        h = data[end - vertexSize + 1] - y
+      c.strokeStyle = stroke
+      c.lineWidth = weight
+      if (material === 3) c.strokeRect(x, y, w, h)
+      else {
+        c.moveTo(x + w * 0.28, y + h * 0.5)
+        c.lineTo(x + w * 0.72, y + h * 0.5)
+        c.moveTo(x + w * 0.5, y + h * 0.3)
+        c.lineTo(x + w * 0.5, y + h * 0.7)
+        c.stroke()
       }
     }
-    return { pattern: c.createPattern(tile, 'repeat'), a, b }
   }
+
   function render(scene, cam, head, target, hold) {
     const { w, h, resolve, flood, shutter } = cam
-    const reach = Math.hypot(w, h)
-    const k = ease(resolve, 0, 0.54)
-    const x = mix(head.x, target.x, k),
-      y = mix(head.y, target.y, k)
+    const pose = focus(cam, head, target)
+    const { pivotX: x, pivotY: y, t, eye, density } = pose
+    const diagonal = Math.hypot(w, h)
     c.setTransform(surface.width / w, 0, 0, surface.height / h, 0, 0)
     c.clearRect(0, 0, w, h)
-    c.save()
-    c.translate(x, y)
-    const image = (zoom) => {
+    // The drawing underneath remains visible until the cover. On software
+    // renderers copying that image even once per frame can starve the CPU.
+    const cheap = cam.quality >= 3
+    if (!resolve && flood < 0.9 && (!cheap || flood > 0)) {
       c.save()
+      c.translate(x, y)
+      const zoom = 1 + hold * 0.028
       c.scale(zoom, zoom)
-      c.drawImage(scene, -x, -y, w, h)
-      c.restore()
-    }
-    if (!resolve) {
-      image(1 + hold * 0.03)
-      if (shutter > 0.015) {
-        for (let i = 1; i <= 4; i++) {
-          c.globalAlpha = shutter * 0.16
-          image(1 + i * 0.012 * shutter)
+      if (!cheap) c.drawImage(scene, -x, -y, w, h)
+      if (shutter > 0.02 && !cheap) {
+        c.globalAlpha = shutter * 0.19
+        for (let i = 0; i < 3; i++) {
+          c.scale(1 + 0.014 * shutter, 1 + 0.014 * shutter)
+          c.drawImage(scene, -x, -y, w, h)
         }
-        c.globalAlpha = 1
       }
-    }
-    if (flood > 0) {
-      reflection ??= mirrored(scene)
-      const t = flood + resolve
-      const rad = (target.r ?? 42) / reach
-      const slim = target.r < 60
-      const side = cam.seat?.side ?? 1
-      const opacity = 1 - ease(resolve, 0.72, 0.98)
-      const settle = ease(resolve, 0.55, 0.78)
-      const flat = mix(1, slim ? 1.035 : 1.81, ease(resolve, 0.48, 0.91))
-      const r = 0.95 * ease(flood) * (1 - ease(resolve, 0.24, slim ? 0.88 : 1))
-      const shape = outline(t, r, rad, flat, settle, slim)
-      c.scale(reach, reach)
-      c.rotate(-0.26 * settle)
-      c.scale(side, 1)
-      c.save()
-      c.clip(shape)
-      const sky = c.createLinearGradient(0.1, -0.41, -0.1, 0.4)
-      const colors = ['#e4c7b9', '#ffe5d6', '#b5a39a', '#fffcee', '#847777', '#efd3bc', '#ffe6d5']
-      colors.forEach((s, i) => sky.addColorStop(i / (colors.length - 1), s))
-      c.globalAlpha = opacity
-      c.fillStyle = sky
-      c.fillRect(-1, -1, 2, 2)
-      // Keep one live reflection under all three surfaces. A small
-      // magnification change reads as refraction, not a second camera.
-      const { a, b, pattern } = reflection
-      c.save()
-      const z = 1.78 + 0.16 * Math.sin(t * 2.52)
-      c.rotate(0.23 + 0.37 * t)
-      c.scale((z * w) / (a * reach), (z * h) / (b * reach))
-      c.globalAlpha = opacity * (0.235 - 0.152 * ease(flood, 0.24, 0.81))
-      c.fillStyle = pattern
-      c.fillRect(-a * 7, -b * 7, 14 * a, 14 * b)
-      c.restore()
-      for (let i = 0; i < 3; i++) fold(c, t, i, !cam.low)
-      const glint = c.createRadialGradient(0, 0, 0, 0, 0, 0.16)
-      glint.addColorStop(0, '#fffdf8')
-      glint.addColorStop(0.19, '#fff8eabf')
-      glint.addColorStop(1, '#ffe2cc00')
-      c.fillStyle = glint
-      c.fillRect(-0.24, -0.24, 0.48, 0.48)
-      c.restore()
-      c.lineWidth = 0.002
-      c.globalAlpha = opacity
-      c.strokeStyle = '#fff4df'
-      c.stroke(shape)
-      if (resolve > 0.17) {
-        c.setTransform(surface.width / w, 0, 0, surface.height / h, 0, 0)
-        c.translate(target.x, target.y)
-        c.scale(reach, reach)
-        c.rotate(-0.26 * settle)
-        const opening = ease(resolve, 0.17, 0.59)
-        const rx = rad * mix(opening * (1.64 + 0.34 * opening), slim ? 1.16 : 2.10, settle)
+      // Magnify only the portion of the last seat inside the glass.
+      if (flood > 0) {
+        c.globalAlpha = 1
         c.beginPath()
-        c.ellipse(0, 0, rx, rx / flat, 0, 0, tau)
-        c.stroke()
+        c.arc(0, 0, diagonal * (0.006 + 0.72 * flood ** 2.38), 0, Math.PI * 2)
+        c.clip()
+        const z = 1 + 0.34 * ease(flood, 0, 0.59)
+        c.scale(z, z)
+        c.rotate(0.075 * pose.side * flood)
+        c.drawImage(scene, -x, -y, w, h)
+      }
+      c.restore()
+    }
+    if (!flood) return
+
+    white = ease(flood, 0.59, 0.93) * (1 - ease(resolve, 0.05, 0.46))
+    const tint = (start, end, amount = white) =>
+      'rgb(' + start.map((v, i) => Math.round(mix(v, end[i], amount))).join(',') + ')'
+    stroke = tint([255, 234, 201], [104, 73, 56])
+    const lift = ease(flood, 0.07, 0.81)
+    const fade = 1 - ease(resolve, 0.285, 0.72)
+    const iris = pose.aperture
+    c.save()
+    if (fade > 0) {
+      const field = c.createRadialGradient(x, y, 0, x, y, diagonal * 0.72)
+      field.addColorStop(0, '#fffcf5')
+      field.addColorStop(0.019, tint([255, 239, 206], [255, 255, 255]))
+      field.addColorStop(0.1, tint([155, 80, 43], [255, 252, 246]))
+      field.addColorStop(0.35, tint([44, 22, 17], [252, 234, 223]))
+      field.addColorStop(1, tint([17, 14, 12], [212, 202, 196]))
+      c.fillStyle = field
+      c.globalAlpha = lift * fade
+      c.fillRect(0, 0, w, h)
+      // Invert the glint at the same instant as the full-screen shader.
+      // One four-point silhouette keeps it crisp even at the lowest tier.
+      const negative = ease(t, 0.825, 0.969) * (1 - ease(t, 1.01, 1.17))
+      c.save()
+      c.translate(x, y)
+      c.rotate(-0.28 * pose.side)
+      const size = diagonal * (0.026 - 0.009 * negative)
+      c.scale(size, size)
+      c.globalAlpha = ease(flood, 0, 0.18) * (1 - ease(resolve, 0.21, 0.52))
+      c.fillStyle = tint([255, 251, 238], [54, 34, 28], negative)
+      c.beginPath()
+      c.moveTo(-2, 0)
+      c.quadraticCurveTo(0, 0.1, 0, 1)
+      c.quadraticCurveTo(0, 0.1, 2, 0)
+      c.quadraticCurveTo(0, -0.1, 0, -1)
+      c.quadraticCurveTo(0, -0.1, -2, 0)
+      c.fill()
+      c.restore()
+      if (iris > 0) {
+        const hole = c.createRadialGradient(
+          target.x,
+          target.y,
+          0,
+          target.x,
+          target.y,
+          (eye + 10) * iris,
+        )
+        hole.addColorStop(0, '#000')
+        hole.addColorStop(0.73, '#000')
+        hole.addColorStop(1, '#0000')
         c.globalCompositeOperation = 'destination-out'
+        c.fillStyle = hole
         c.globalAlpha = 1
-        c.fill()
+        c.fillRect(target.x - eye - 12, target.y - eye - 12, 2 * eye + 24, 2 * eye + 24)
+        c.globalCompositeOperation = 'source-over'
       }
     }
+    weight = density * Math.max(1, Math.sqrt(w / surface.width))
+    mesh.build(pose, cam.low, draw)
     c.restore()
   }
   return { render, dispose() {} }

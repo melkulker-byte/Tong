@@ -5,13 +5,16 @@ import foleyUrl from '../assets/audio/foley.mp3'
 import { bus } from '../audio'
 import { ease, peak, random, tables } from './motion'
 import { contact } from '../contact.js'
-import { air } from './air.js'
+import { air, prepareAir } from './air.js'
 import { pose } from './story'
+import { accents, prepareAccents } from './accents.js'
 
 // Fetch local samples off the critical path. Audio playback
 // still waits for a gesture. Each decoder takes ownership of its input.
 let encoded
 export function prepareEffects() {
+  prepareAir()
+  prepareAccents()
   encoded ??= Promise.all(
     [roomUrl, boothUrl, foleyUrl, silverUrl].map(async (url) => {
       const response = await fetch(url)
@@ -48,7 +51,9 @@ function score({ ctx, output }) {
     booth,
     foley,
     silver,
-    bed, distant, roomAt,
+    bed,
+    distant,
+    roomAt,
     flow,
     ended = false
   let last = -1,
@@ -76,7 +81,8 @@ function score({ ctx, output }) {
     a.gain.value = gain
     if (duration) {
       // A small taper keeps cuts taken from the middle of foley clean.
-      const now = ctx.currentTime, end = now + duration / rate
+      const now = ctx.currentTime,
+        end = now + duration / rate
       a.gain.setValueAtTime(0, now)
       a.gain.linearRampToValueAtTime(gain, now + 0.003)
       a.gain.setValueAtTime(gain, end - 0.03)
@@ -104,7 +110,8 @@ function score({ ctx, output }) {
     bed = tableSource(room)
     distant = tableSource(room, 0, -0.19, 0.934, 8.14)
   })
-  const moveAir = air(ctx, source, target)
+  const moveAir = air(source, target)
+  const accent = accents(source)
   const latch = contact(ctx, 'press')
   const rim = contact(ctx, 'tap')
   let threshold = false
@@ -220,10 +227,11 @@ function score({ ctx, output }) {
       }
     }
     moveAir(cam)
-    const roll = peak(flood + resolve, 0, 0.71, 1.8)
+    accent(cam)
+    const roll = peak(flood + resolve, 0, 0.72, 1.6)
     if (silver && !flow && a >= shot.flood - 0.36 && a < shot.end - 0.18) {
       const position = Math.max(0, 0.32 + (a - shot.flood + 0.36) * 1.34)
-      flow = source(silver, 0.07, side * 0.26, 1.34, position, 3 - position)
+      flow = source(silver, 0.051, side * 0.26, 1.34, position, 3 - position)
     }
     if (flow) {
       target(flow.pan, side * (0.26 - 0.62 * roll), 0.11)

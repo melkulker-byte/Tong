@@ -106,7 +106,7 @@
         if (!paused) duration = shot ? frozenTime + a : duration + dt
         else if (duration === 0) duration = 2.25
         try {
-          cam = view.frame(duration, shot === stillShot ? -1 : a, early, needsDraw)
+          cam = view.frame(duration, shot === stillShot ? -1 : a, early, needsDraw, now)
           ready = true
           needsDraw = false
         } catch (e) {

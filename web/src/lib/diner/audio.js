@@ -79,12 +79,31 @@ export function cue(kind = 'tap') {
   if (!samples.has(kind)) samples.set(kind, contact(ctx, kind))
   const shot = ctx.createBufferSource()
   shot.buffer = samples.get(kind)
+  if (kind === 'reel') {
+    // A fast tab change can interrupt the motor between samples. Taper
+    // just this source without muting the next navigation sound.
+    const motor = ctx.createGain()
+    shot.connect(motor).connect(output)
+    shot.start(now)
+    return () => {
+      const end = ctx.currentTime + 0.008
+      motor.gain.setValueAtTime(1, ctx.currentTime)
+      motor.gain.linearRampToValueAtTime(0, end)
+      shot.stop(end)
+    }
+  }
   shot.connect(output)
   shot.start(now)
 }
 export const bell = () => cue('bell')
 
 export function listenToControls() {
+  // Waking the hardware can take longer than the press itself on a cold
+  // mobile browser. Begin on contact, play only when the click is accepted.
+  function prime(e) {
+    if (ctx || e.defaultPrevented || !(e.target instanceof Element)) return
+    if (e.target.closest('button:not(:disabled), a[href], summary, input[type=checkbox]')) unlock()
+  }
   function press(e) {
     if (e.defaultPrevented || !(e.target instanceof Element)) return
     const target = e.target.closest('button, a[href], summary, input[type=checkbox]')
@@ -102,9 +121,11 @@ export function listenToControls() {
   function sync(e) {
     if (e.key === KEY) apply(read())
   }
+  document.addEventListener('pointerdown', prime, true)
   document.addEventListener('click', press, true)
   window.addEventListener('storage', sync)
   return () => {
+    document.removeEventListener('pointerdown', prime, true)
     document.removeEventListener('click', press, true)
     window.removeEventListener('storage', sync)
   }

@@ -11,6 +11,7 @@ import {
 } from '../../../web/src/lib/diner/flight/motion.js'
 import { glide, plumes } from '../../../web/src/lib/diner/flight/glide.js'
 import { qualityController } from '../../../web/src/lib/diner/flight/quality.js'
+import { focus, sculpture, vertexSize } from '../../../web/src/lib/diner/flight/ribbons.js'
 import { pose } from '../../../web/src/lib/diner/flight/story.js'
 
 const screens = [
@@ -68,6 +69,45 @@ test('Fast and full transitions cover the scene before revealing the lobby', () 
     near(at(shot.cover).flood, 1)
     near(at(shot.cover).resolve, 0)
     near(at(shot.end).resolve, 1)
+  }
+})
+
+test('Both renderers take the light to the portrait and clear all strokes at rest', () => {
+  const mesh = sculpture()
+  for (const [w, h] of screens) {
+    const portrait = { x: w * 0.28, y: h * 0.32, r: w > 740 ? 87 : 38.5 }
+    for (const seat of [null, ...tables.filter((t) => !t.occupied)]) {
+      const shot = seat ? fullShot : fastShot
+      const start = seat ? 5 : 1.3
+      for (const t of [0.45, 0.81, 1, 1.3, 1.7, 2]) {
+        const arrival =
+          t <= 1
+            ? shot.flood + t * (shot.cover - shot.flood)
+            : shot.cover + (t - 1) * (shot.end - shot.cover)
+        const cam = camera(w, h, start + arrival, arrival, seat)
+        const head = soulPoint(cam)
+        const pose = focus(cam, head, portrait)
+        assert.equal(pose.aperture > 0, t >= 1.3)
+        if (t <= 0.81 || pose.aperture > 0) {
+          const target = t <= 0.81 ? head : portrait
+          near(pose.pivotX, target.x)
+          near(pose.pivotY, target.y)
+        }
+        for (const low of [true, false]) {
+          const n = mesh.build(pose, low)
+          assert.ok(n <= mesh.vertices.length && n % vertexSize === 0)
+          assert.equal(n === 0, t === 2)
+          assert.ok(mesh.vertices.subarray(0, n).every(Number.isFinite))
+          let contours = 0
+          const size = mesh.build(pose, low, (_, a, b) => {
+            assert.equal((b - a) % (2 * vertexSize), 0)
+            contours++
+          })
+          assert.equal(contours === 0, t === 2)
+          assert.ok(size <= n)
+        }
+      }
+    }
   }
 })
 
@@ -160,4 +200,46 @@ test('Quality adapts under load and recovers, including a stable 30 Hz display',
   assert.ok(renderer.ratio(1440, 900, 2) < before)
   render(600, 1000 / 60, 2)
   assert.equal(renderer.level, 0)
+  render(640, 1000 / 30, 2)
+  assert.equal(renderer.level, 0)
+})
+
+test('Repeated raster stalls trigger a bounded fallback, then recover on faster hardware', () => {
+  for (const interval of [48, 90, 225]) {
+    const q = qualityController()
+    let now = 0
+    for (let i = 0; i < 30; i++) q.sample((now += interval), 1.1)
+    assert.equal(q.level, 4)
+    const ratio = q.ratio(3840, 2160, 2)
+    assert.ok(ratio * ratio * 3840 * 2160 < 315000)
+    for (let i = 0; i < 720; i++) q.sample((now += 16.67), 1.1)
+    assert.equal(q.level, 0)
+  }
+  const q = qualityController(true)
+  assert.ok(q.ratio(1440, 900, 2) < 1)
+  for (let i = 0; i < 850; i++) q.sample(i * 16.67, 2)
+  assert.equal(q.level, 0)
+})
+
+test('Doorway and match leave room for sudden load without blocking downgrades', () => {
+  const q = qualityController(true)
+  let t = 0
+  for (let i = 0; i < 300; i++) q.sample((t += 16.67), 2, false)
+  assert.equal(q.level, 3)
+  for (let i = 0; i < 10; i++) q.sample((t += 50), 2, false)
+  assert.equal(q.level, 4)
+  for (let i = 0; i < 200; i++) q.sample((t += 16.67), 2, true)
+  assert.equal(q.level, 4)
+  for (let i = 0; i < 200; i++) q.sample((t += 16.67), 2, true)
+  assert.equal(q.level, 3)
+})
+
+test('An inexpensive software draw can still miss display frames during the turn', () => {
+  const q = qualityController(true)
+  let t = 0
+  for (let i = 0; i < 60; i++) q.sample((t += 16.67), 1.2, false)
+  assert.equal(q.level, 3)
+  // Every sixth frame misses a refresh even though the script takes 1.2 ms.
+  for (let i = 0; i < 24; i++) q.sample((t += i % 6 ? 16.67 : 33.33), 1.2, false)
+  assert.equal(q.level, 4)
 })

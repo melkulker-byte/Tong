@@ -20,10 +20,14 @@
   const nav = ['Play', 'Moments', 'Friends', 'Mentor']
   const backTo = { Practice: 'Solo', Duel: 'Duels' }
   let home = $derived($page === 'Play')
-  let session = $derived(['Lobby', 'Call', 'Recap', 'Unavailable', 'Review'].includes($page))
-  let busy = $derived(['Queue', 'Call', 'Review'].includes($page))
+  // Layout the demo portrait while the curtain is closed. The same inert
+  // DOM is revealed in place, so the cover frame does no component mounting.
+  let waiting = $derived($page === 'Queue')
+  let stage = $derived(waiting ? 'Lobby' : $page)
+  let session = $derived(['Lobby', 'Call', 'Recap', 'Unavailable', 'Review'].includes(stage))
+  let busy = $derived(['Call', 'Review'].includes($page))
   let inGame = $derived(
-    busy || ['Puzzle', 'Duel', 'Lobby', 'Practice', 'Placement'].includes($page),
+    busy || ['Puzzle', 'Duel', 'Lobby', 'Practice', 'Placement'].includes(stage),
   )
   let screen = $state(), world
   function back() {
@@ -40,7 +44,7 @@
   let previous
   $effect(() => {
     const view = $page
-    if (view !== 'Play' && !$arriving) tick().then(() => screen?.focus({ preventScroll: true }))
+    if (view !== 'Play' && view !== 'Queue' && !$arriving) tick().then(() => screen?.focus({ preventScroll: true }))
     if (view === 'Play') {
       document.title = 'Tong · Demo'
       if (previous === 'Queue') tick().then(() => world?.querySelector('.start')?.focus({ preventScroll: true }))
@@ -51,7 +55,7 @@
     const remove = embedded ? null : listenToControls()
     const cancelWarm = warmDiner($audible)
     function handleInvite() {
-      if (location.hash === '#invite' && !busy && !$arriving) {
+      if (location.hash === '#invite' && !busy && !waiting && !$arriving) {
         $rated = false
         go('Lobby')
       }
@@ -75,9 +79,9 @@
 </script>
 
 <svelte:window onkeydown={keyboard} />
-<div bind:this={world} class={['world', { home, busy }]}>
+<div bind:this={world} class={['world', { home, busy, waiting }]}>
   {#if !busy}
-    <header inert={$arriving}>
+    <header inert={waiting || $arriving}>
       {#if embedded}
         <a href="/" class="exit" data-cue="off"><ArrowLeft size={18}/>Exit demo</a>
       {:else}
@@ -98,7 +102,7 @@
       {:else}
         <div class="mono center">
           Spanish <span> / </span>
-          {$page === 'Lobby' ? 'Booth 09' : $page}
+          {stage === 'Lobby' ? 'Booth 09' : stage}
         </div>
       {/if}
       <div class="account">
@@ -114,13 +118,13 @@
   {/if}
   {#if home}
     <Home />
-  {:else if $page !== 'Queue'}
-    {#key $page}
+  {:else}
+    {#key stage}
       <main
-        inert={$arriving}
+        inert={waiting || $arriving}
         bind:this={screen}
         tabindex="-1"
-        class={['stage', { live: busy }]}
+        class={['stage', { live: busy, prejoin: stage === 'Lobby' }]}
         data-view={$page}
       >
         {#if !busy && !nav.includes($page)}
@@ -136,7 +140,7 @@
       </main>
     {/key}
   {/if}
-  {#if $page === 'Queue' || $arriving}<Queue />{/if}
+  {#if waiting || $arriving}<Queue />{/if}
   {#if $popup}<Overlay />{/if}
   {#if $note}<div class="toast" role="status">{$note}</div>{/if}
 </div>

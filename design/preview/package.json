@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test tests/choreography.mjs && node tests/preview.mjs",
+    "test:accents": "node tests/accents.mjs",
     "test:flight": "node tests/shot.mjs",
     "record": "npm run build && node tests/reel.mjs",
     "test:pace": "node tests/pacing.mjs"

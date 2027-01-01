@@ -1,8 +1,7 @@
 <script>
   import Cup from '../diner/Cup.svelte'
+  import Jigsaw from './Jigsaw.svelte'
   let { mode, compact = false } = $props()
-  const piece =
-    'M32 0H91C112 0 108 -12 100 -28C85 -62 105 -84 136 -84C167 -84 187 -62 172 -28C164 -12 160 0 181 0H233Q266 0 266 33V98C266 110 275 111 290 104C325 88 349 110 349 140C349 171 325 193 290 177C275 170 266 171 266 183V233Q266 266 233 266H179C159 266 161 254 169 237C181 210 163 182 132 182C102 182 83 210 95 237C103 254 105 266 85 266H33Q0 266 0 233V174C0 154 14 155 28 162C60 177 83 158 83 129C83 98 60 81 28 94C14 100 0 104 0 84V33Q0 0 32 0Z'
   const sides = [-1, 1]
 </script>
 
@@ -13,18 +12,7 @@
   {#if mode === 1}
     <g transform="translate(487 283) scale(3.88)"><Cup red large /></g>
   {:else if mode === 2}
-    <!-- Die cut pieces from the two seat colors. -->
-    <g transform="translate(474 311) rotate(-10) scale(.84) translate(-314 -102)">
-      {#each ['translate(0 0)', 'translate(389 -25) rotate(15 121 145)'] as transform, i}
-        <g {transform}>
-          <g class={['piece',{first:!i}]}>
-            <path d={piece} transform="translate(0 15)" fill={i ? '#b98759' : '#88291d'}/>
-            <path d={piece} fill={i ? '#ffe2a8' : '#ea5035'}/>
-            <path d="M7 38Q7 8 36 8H83M198 8H232Q258 8 258 35" stroke={i?'#fff5d8':'#ff986c'} stroke-width="6" stroke-linecap="round"/>
-          </g>
-        </g>
-      {/each}
-    </g>
+    <Jigsaw />
   {:else if mode === 3}
     <!-- A pair of vinyl headphones with a phrase between them. -->
     <g transform="rotate(-9 500 290)">
@@ -69,7 +57,4 @@
   .prop { overflow: visible; width: 100%; display: block; }
   .level { transform-origin: 0 345px; animation: pulse 2s ease-in-out infinite; }
   @keyframes pulse { 0%,78%,100% {transform:scaleY(.56)} 36% {transform:scaleY(1.12)} 52% {transform:scaleY(.7)} }
-  .piece { animation: settle 6s ease-in-out infinite alternate; }
-  .piece.first { animation-direction: alternate-reverse; }
-  @keyframes settle { from {transform:translate(-8px,2px)} to {transform:translate(10px,-7px)} }
 </style>
