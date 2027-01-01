@@ -3,6 +3,7 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createLocalAudioTrack, createLocalVideoTrack, VideoPresets, type LocalAudioTrack, type LocalVideoTrack } from 'livekit-client';
+	import Goals from '#lib/Goals.svelte';
 	import Hello from '#lib/Hello.svelte';
 	import Icon from '#lib/Icon.svelte';
 	import { api, ApiError } from '#lib/api.ts';
@@ -44,6 +45,7 @@
 	const ringing = $derived(!live?.started_at || journey);
 	const them = $derived(call?.them);
 	const requested = $derived(!journey && live?.started_at && them?.here && them?.record && !call?.self?.record);
+	const asking = $derived(requested && !declined);
 	const goals = $derived(live?.goals ?? []);
 	/** Whole minutes, so a screen reader doesn't count every second. */
 	const minutes = $derived(live?.started_at && live.ends_at ? Math.ceil((live.ends_at - live.started_at - time) / 60_000) : 99);
@@ -250,8 +252,7 @@
 		{#if live?.started_at}
 		<div class={['hud', { entering: journey }]}>
 			<div class="name"><b>{them?.name ?? mission.title}</b>
-				<button class="goals" aria-expanded={list} onclick={() => (list = !list)}>{goals.length === mission.goals.length ? 'All three sorted' : mission.brief} <span>{goals.length} of {mission.goals.length}</span></button>
-				{#if list}<ul>{#each mission.goals as g (g.id)}<li><button aria-pressed={goals.includes(g.id)} onclick={() => call!.goal(g.id, !goals.includes(g.id))}><i>{#if goals.includes(g.id)}<Icon name="check" />{/if}</i>{g.label}</button></li>{/each}</ul>{/if}
+				<Goals {mission} {live} clear={!journey && !help && !asking && !!them?.here} bind:open={list} tick={(id, done) => call!.goal(id, done)} />
 			</div>
 			<div class="right">
 				{#if live?.started_at}<time>{clock(time)}</time>{/if}
@@ -272,7 +273,7 @@
 
 		<div class="low">
 			{#if call.needsTap}<button class="cta" onclick={call.hear}>Tap to hear {them?.name ?? 'the call'}</button>{/if}
-			{#if !list && requested && !declined && !help && !call.needsTap}
+			{#if !list && asking && !help && !call.needsTap}
 				<div class="ask" role="group" aria-label="Recording request">
 					<p>{them?.name} would like a recap. Record both voices? We delete the audio afterwards.</p>
 					<button class="ghost" onclick={() => agree(false)}>No thanks</button>
@@ -334,19 +335,6 @@
 	.film .shade { background: linear-gradient(#0d0b09db, #110c09b8 calc(max(15px, env(safe-area-inset-top)) + 74px), transparent max(165px, 28%), transparent 50%, #100b09a6 96%); }
 	.hud { text-shadow: 0 1px 8px #160c06; position: absolute; z-index: 6; inset: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: max(14px, env(safe-area-inset-top)) 18px; }
 	.name > b { display: block; font-size: 19px; }
-	.goals { padding: 5px 0 8px; min-height: 44px; text-align: left; font-weight: 550; line-height: 1.3; color: #efe8de; }
-	.goals span { font-weight: 700; color: var(--lamp); white-space: nowrap; }
-	.goals span::after {
-		content: ''; display: inline-block; vertical-align: .18em; margin: 0 3px 0 8px; width: 7px; height: 7px;
-		border: solid currentColor; border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); transition: transform .24s var(--ease);
-	}
-	.goals[aria-expanded=true] span::after { transform: translateY(3px) rotate(225deg); }
-	.hud ul { display: grid; animation: rise .24s var(--ease); padding: 6px; border-radius: 20px; background: rgb(24 20 17 / .92); }
-	.hud li button { display: flex; text-align: left; gap: 12px; align-items: center; width: 100%; min-height: 48px; padding: 0 16px 0 10px; border-radius: 14px; font-weight: 650; }
-	.hud li button:hover { background: var(--rise); }
-	.hud li i { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: rgb(255 244 223 / .16); }
-	.hud li [aria-pressed='true'] i { background: var(--lamp); color: #2a1406; }
-	.hud li :global(svg) { width: 18px; height: 18px; }
 	.right { display: grid; justify-items: end; gap: 6px; }
 	time { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 	.chip { display: flex; gap: 6px; align-items: center; min-height: 36px; padding: 0 12px 0 8px; border-radius: 12px; background: rgb(24 20 17 / .82); font-size: 15px; font-weight: 650; }
@@ -404,7 +392,7 @@
 	dialog .quiet { background: none; }
 	:is(dialog, .hint) :focus-visible { outline-color: var(--night); }
 
-	@media (max-width: 899px) { .ctl { gap: 4px; padding: 7px; } .ctl button { width: 48px; } .ctl .res { padding: 0 13px; } .goals { max-width: 230px; } }
+	@media (max-width: 899px) { .ctl { gap: 4px; padding: 7px; } .ctl button { width: 48px; } .ctl .res { padding: 0 13px; } }
 	@media (min-width: 900px) {
 		.before { grid-template: 1fr / 1.5fr minmax(420px, 1fr); gap: 12px; height: 100dvh; padding: 24px; }
 		.mirror { border-radius: 34px; }
