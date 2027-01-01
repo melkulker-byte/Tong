@@ -4,6 +4,10 @@ import type { Goal } from "./Goal";
 
 export type Mission = { id: string, title: string, brief: string, opener: string, opener_en: string, goals: Array<Goal>, 
 /**
+ * Surprises that upset the plan once every goal is done. Each call gets one.
+ */
+twists: Array<Goal>, 
+/**
  * Help for when every goal is done, or the moment fits none of them.
  */
 spare: Exercise, };

@@ -6,7 +6,7 @@ use serde_json::json;
 use sqlx::types::Json as Db;
 use std::{io::SeekFrom, path::PathBuf, time::Duration};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
-use tong_core::{api::{Help, Invite, Seat}, content::{self, Exercise}, moment::{Moment, Outcome, Source}, text};
+use tong_core::{api::{Help, Invite, Seat}, content::{self, Exercise, Goal}, moment::{Moment, Outcome, Source}, text};
 use uuid::Uuid;
 
 /// 16 kHz, 16-bit mono.
@@ -38,6 +38,11 @@ impl Call {
     }
     pub fn other(&self, me: Uuid) -> Option<Uuid> {
         if self.host == Some(me) { self.guest } else { self.host }
+    }
+    /// The surprise, but only while every goal is ticked.
+    pub fn twist(&self) -> Option<&'static Goal> {
+        let m = content::mission(&self.mission_id)?;
+        m.goals.iter().all(|g| self.goals.contains(&g.id)).then(|| m.twist(self.id))
     }
 }
 
@@ -213,7 +218,7 @@ pub async fn help(State(app): State<App>, me: Player, Path(code): Path<String>) 
     // Someone is waiting for an answer, so a slow model loses to the hint we already have.
     let live = tokio::time::timeout(Duration::from_millis(5_000), live_help(&app, &c, me.id)).await.ok().flatten();
     let m = content::mission(&c.mission_id).ok_or(Error::NotFound)?;
-    let exercise = live.clone().unwrap_or_else(|| m.goals.iter().find(|g| !c.goals.contains(&g.id)).map_or(&m.spare, |g| &g.help).clone());
+    let exercise = live.clone().unwrap_or_else(|| m.goals.iter().chain(c.twist()).find(|g| !c.goals.contains(&g.id)).map_or(&m.spare, |g| &g.help).clone());
 
     let mut tx = app.db.begin().await?;
     sqlx::query("SELECT 1 FROM players WHERE id = $1 FOR UPDATE").bind(me.id).execute(&mut *tx).await?;
