@@ -8,6 +8,7 @@
 	import Icon from '#lib/Icon.svelte';
 	import Person from '#lib/Person.svelte';
 	import { grade, missions, situations, words } from '#lib/core.ts';
+	import { hardest, isDue } from '#lib/next.ts';
 	import { knew, miss, review, saved, store, sync } from '#lib/store.svelte.ts';
 	import { when } from '#lib/time.ts';
 	import type { Exercise } from '#lib/types/Exercise.ts';
@@ -18,12 +19,11 @@
 	const ROUND = 5;
 	/** What the server makes for a booth. Anything else in the address is ignored. */
 	const CODE = /^[a-hjkmnp-z2-9]{12}$/;
-	const hardest = (a: Moment, b: Moment) => b.review.misses - a.review.misses || a.review.due_at - b.review.due_at;
 
 	/** What's due first, then something new. A link from a recap goes to the front. */
 	function deal(): Card[] {
 		const now = Date.now(), first = page.url.searchParams.get('m');
-		const open = store.moments.filter((m) => m.id === first || (!m.closed_at && m.review.due_at <= now));
+		const open = store.moments.filter((m) => m.id === first || isDue(m, now));
 		open.sort((a, b) => +(b.id === first) - +(a.id === first) || hardest(a, b));
 		const met = new Set([...store.known, ...store.moments.map((m) => m.situation_id)]);
 		const fresh = situations.filter((s) => !met.has(s.id) && !saved(s.better));

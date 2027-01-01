@@ -26,10 +26,14 @@
 	const code = page.params.code!;
 	/** Said wherever someone is asked to record. The privacy page names the same companies. */
 	const HANDLED = 'To write it, OpenRouter passes the sound to Cohere and the words to a company that runs Qwen. We ask for companies that don’t keep them.';
-	let invite = $state<Invite | null>(null), oops = $state(''), gone = $state(false);
+	let invite = $state<Invite | null>(null), oops = $state(''), gone = $state(false), taken = $state(false);
 	const mission = $derived(missions.find((m) => m.id === (call?.live?.mission_id ?? invite?.mission_id)));
 	/** The host's link still needs someone, so they can send it and change the conversation. */
 	const empty = $derived(!!invite?.mine && !invite.guest);
+	/** Two strangers have no way to send each other a link. */
+	const sendable = $derived(empty && !invite?.matched);
+	/** Tong just put these two together, so they're both on their way right now. A saved seat can wait for days. */
+	const paired = $derived(!!invite?.matched && !invite.saved_for);
 
 	/* before the call */
 	let video = $state.raw<LocalVideoTrack | null>(null), audio = $state.raw<LocalAudioTrack | null>(null);
@@ -74,7 +78,7 @@
 			invite = i;
 			if (!i.open) close();
 		} catch (e) {
-			if (e instanceof ApiError && e.status === 404) close();
+			if (e instanceof ApiError && (e.status === 404 || e.status === 409)) { taken = e.status === 409; close(); }
 			else if (!invite) oops = (e as Error).message;
 		}
 	}
@@ -96,8 +100,8 @@
 	/** The browser's question can cover the whole screen, so someone with a link to send gets to do that first. */
 	async function arrive() {
 		// Two people Tong matched have already said yes to each other, so they go straight to their seats.
-		if (invite?.matched) return void take();
-		if (empty && !(await allowed())) return;
+		if (paired) return void take();
+		if (sendable && !(await allowed())) return;
 		if (!checked) void look();
 	}
 
@@ -202,13 +206,15 @@
 
 	function leave() {
 		left = true;
-		void call!.leave();
+		if (invite?.saved_for && !live?.started_at) sessionStorage.removeItem(`record-${code}`);
+		void call!.leave(!!invite?.saved_for);
 	}
 
 	// However the call ends, land on the recap. A call that never started goes home, or back to the line if a match didn't show up.
+	// If a saved seat is turned down while you're waiting in it, say so instead.
 	$effect(() => {
 		if (call?.state !== 'over') return;
-		untrack(() => { const c = call!; void sync(); void goto(c.live?.started_at ? `/talks/${c.id}` : invite?.matched && !left ? '/partner' : '/', { replace: true }); });
+		untrack(() => { const c = call!; void sync(); if (invite?.saved_for && !c.live?.started_at && !left) return void (gone = true); void goto(c.live?.started_at ? `/talks/${c.id}` : paired && !left ? '/partner' : '/', { replace: true }); });
 	});
 	// Sync replaces the profile on visibility changes. Never re-prompt for media.
 	$effect(() => { if (store.me && invite?.open && !call && !checked) untrack(arrive); });
@@ -225,7 +231,7 @@
 		conversation(!disposed && !!(pending?.peerPresent || (call && call.state !== 'over' && (call.peerPresent || live?.started_at))));
 	});
 	beforeNavigate((nav) => {
-		if (call && call.state !== 'over' && call.state !== 'leaving' && !nav.willUnload && !confirm('Leave the call? It ends for both of you.')) nav.cancel();
+		if (call && call.state !== 'over' && call.state !== 'leaving' && !nav.willUnload && !(invite?.saved_for && !live?.started_at) && !confirm('Leave the call? It ends for both of you.')) nav.cancel();
 	});
 
 	onMount(() => {
@@ -241,9 +247,9 @@
 			audio?.stop();
 			video?.stop();
 			pending?.close();
-			if (call && call.state !== 'over') void call.leave();
+			if (call && call.state !== 'over') void call.leave(!!invite?.saved_for);
 			// Don't keep the other person waiting for someone who walked away.
-			if (!call && !gone && invite?.matched) void api('POST', `/calls/${code}/end`).catch(() => {});
+			if (!call && !gone && paired) void api('POST', `/calls/${code}/end`).catch(() => {});
 			conversation(false);
 		};
 	});
@@ -269,12 +275,12 @@
 {/if}
 
 {#if gone}
-	<div class="page"><h1>This booth is closed</h1>{#if invite?.matched}<p>The call has ended, or {invite.host} didn’t make it.</p><a class="cta" href="/partner">Find a partner</a>{:else}<p>The call has ended, or someone else took the seat. Ask for a new link, or send your own.</p><a class="cta" href="/invite">Invite a friend</a>{/if}<a class="ghost" href="/">Go home</a></div>
+	<div class="page"><h1>{taken ? 'This seat is taken' : 'This booth is closed'}</h1>{#if paired}<p>The call has ended, or {invite?.host} didn’t make it.</p><a class="cta" href="/partner">Find a partner</a>{:else if taken}<p>It’s saved for someone. If that’s you, open this link where you used Tong last time.</p>{:else if invite?.saved_for}<p>The call has ended, or the seat isn’t saved anymore.</p>{:else}<p>The call has ended, or someone else took the seat. Ask for a new link, or send your own.</p><a class="cta" href="/invite">Invite a friend</a>{/if}<a class="ghost" href="/">Go home</a></div>
 {:else if !invite || !mission}
 	<div class="page"><h1>Finding your booth</h1>{#if oops}<p class="oops" role="alert">{oops}</p><button class="ghost" onclick={() => location.reload()}>Try again</button>{/if}</div>
 {:else if !store.me}
 	<div class="page welcome"><Hello title="{invite.host} saved you a seat" button="Sit down" /><p>{invite.here ? `${invite.host} is here.` : `${invite.host} isn’t here yet, but you can sit down and wait.`} You’ll talk in Spanish, with help when you get stuck. No account needed.</p></div>
-{:else if !call && invite.matched}
+{:else if !call && paired}
 	<div class="page"><h1>{mission.title}</h1><p>With {invite.host}. {mission.brief}</p>
 		{#if oops || blocked}<p class="oops" role="alert">{oops || blocked}</p><button class="cta" onclick={take}>Try again</button>
 		{:else}<p role="status">Taking your seat</p>{/if}
@@ -284,11 +290,11 @@
 		<div class="mirror">
 			<span class="initial" aria-hidden="true">{store.me.name[0]}</span>
 			{#if video}<video {@attach preview(video)} {@attach showWhenPlaying} muted autoplay playsinline></video>
-			{:else}<p>{looking || cameraBusy ? 'Checking devices' : 'Camera off'}</p>{/if}
+			{:else}<p>{looking || cameraBusy ? 'Checking devices' : invite.matched ? 'Voice only' : 'Camera off'}</p>{/if}
 			{#if audio}
 				<div class="preflight">
 					<button class="circle" disabled={changing || sitting} aria-label="Mute microphone" aria-pressed={micOff} title={micOff ? 'Unmute' : 'Mute'} onclick={mute}><Icon name={micOff ? 'micoff' : 'mic'} /></button>
-					<button class="circle" disabled={cameraBusy || sitting} aria-label="Turn camera off" aria-pressed={!video} title={video ? 'Turn camera off' : 'Turn camera on'} onclick={camera}><Icon name={video ? 'cam' : 'camoff'} /></button>
+					{#if !invite.matched}<button class="circle" disabled={cameraBusy || sitting} aria-label="Turn camera off" aria-pressed={!video} title={video ? 'Turn camera off' : 'Turn camera on'} onclick={camera}><Icon name={video ? 'cam' : 'camoff'} /></button>{/if}
 				</div>
 			{:else if !looking && !blocked}
 				<div class="preflight"><button class="ghost" onclick={look}><Icon name="cam" />Check your camera</button></div>
@@ -296,14 +302,14 @@
 		</div>
 		<div class="set">
 			<Conversation {mission} intro={invite.mine ? '' : `With ${invite.host}. `} disabled={sitting} change={empty ? change : undefined} />
-			<p class="who" role="status">{#if invite.guest}{invite.guest} {invite.here ? 'is here.' : 'has the other seat.'}{:else if !invite.mine}{invite.host} {invite.here ? 'is here.' : 'isn’t here yet. You can sit down and wait.'}{/if}</p>
+			<p class="who" role="status">{#if invite.guest}{invite.guest} {invite.here ? 'is here.' : 'has the other seat.'}{:else if invite.mine && invite.saved_for}This seat is saved for {invite.saved_for}.{:else if !invite.mine}{invite.host} {invite.here ? 'is here.' : 'isn’t here yet. You can sit down and wait.'}{/if}</p>
 			{#if blocked}<p class="oops" role="alert">{blocked}</p><button class="ghost" onclick={look}>Try again</button>{/if}
 			<label class="check"><input type="checkbox" checked={record} disabled={sitting} onchange={(e) => agree(e.currentTarget.checked)} /><span><b>Record our voices for a recap</b>Only if you both say yes. {HANDLED} We delete the audio once the recap is written.</span></label>
 			<p class="fine"><PrivacyLink /></p>
 			{#if oops}<p class="oops" role="alert">{oops}</p>{/if}
-			<div class={['go', { both: empty }]}>
-				{#if empty}<SendLink code={invite.code} sent={() => { if (!checked) void look(); }} />{/if}
-				<button class={empty ? 'ghost' : 'cta'} data-haptic="press" disabled={sitting || looking || changing || cameraBusy || !audio} onclick={sit}>{sitting ? 'Taking your seat' : 'Take your seat'}</button>
+			<div class={['go', { both: sendable }]}>
+				{#if sendable}<SendLink code={invite.code} sent={() => { if (!checked) void look(); }} />{/if}
+				<button class={sendable ? 'ghost' : 'cta'} data-haptic="press" disabled={sitting || looking || changing || cameraBusy || !audio} onclick={sit}>{sitting ? 'Taking your seat' : 'Take your seat'}</button>
 			</div>
 			<a class="first" href="/practice?for={mission.id}&seat={invite.code}">Warm up first</a>
 		</div>
@@ -385,7 +391,7 @@
 				<button aria-label="Report or block" disabled={!them} onclick={() => { why = reportError = ''; safety?.showModal(); }}><Icon name="more" /></button>
 				{/if}
 				{/if}
-				<button class="end" aria-label="Leave call" title={live?.started_at || invite.matched ? 'Leave call' : 'Cancel invitation'} data-cue="off" onclick={leave}><Icon name="leave" /></button>
+				<button class="end" aria-label="Leave call" title={live?.started_at || invite.matched || invite.saved_for ? 'Leave call' : 'Cancel invitation'} data-cue="off" onclick={leave}><Icon name="leave" /></button>
 			</div>
 		</div>
 	</div>

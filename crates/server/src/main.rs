@@ -7,6 +7,7 @@ mod learn;
 mod limits;
 mod live;
 mod matching;
+mod seats;
 
 use anyhow::{Context, ensure};
 use axum::{Router, extract::DefaultBodyLimit, http::{HeaderValue, header}, middleware, response::Response, routing::{delete, get, post, put}};
@@ -127,7 +128,8 @@ async fn main() -> anyhow::Result<()> {
         .route("/sync", post(learn::sync))
         .route("/recaps", get(learn::recaps))
         .route("/recaps/{call}", get(learn::recap))
-        .route("/recaps/{call}/again", put(matching::answer))
+        .route("/recaps/{call}/again", get(seats::saved).post(seats::save).put(matching::answer))
+        .route("/seat", get(seats::waiting))
         .route("/matching", get(matching::open))
         .route("/matching/tester", post(matching::tester))
         .route("/matching/line", get(matching::connect))

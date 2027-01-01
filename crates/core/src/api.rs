@@ -60,6 +60,8 @@ wire! {
         pub here: bool,
         /// Tong put you together. Voice only, and no link to send.
         pub matched: bool,
+        /// Who the other seat is saved for, after an earlier talk. Only the two of you are told.
+        pub saved_for: Option<String>,
     }
     /// May this person be matched? No says nothing about why.
     pub struct Matching { pub open: bool }

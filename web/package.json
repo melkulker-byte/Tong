@@ -10,7 +10,10 @@
     "check": "svelte-kit sync && svelte-check && tsc -p src/service-worker --noEmit",
     "test": "node --test --test-concurrency=1 --test-timeout=120000 tests/call.test.mjs tests/privacy.test.mjs",
     "test:invite": "node --test --test-timeout=60000 tests/invite.test.mjs",
-    "test:partner": "node --test --test-timeout=60000 tests/partner.test.mjs"
+    "test:partner": "node --test --test-timeout=60000 tests/partner.test.mjs",
+    "test:next": "node --experimental-strip-types --test tests/next.test.mjs",
+    "test:home": "node --test --test-timeout=120000 tests/home.test.mjs",
+    "test:seat": "node --test --test-timeout=120000 tests/seat.test.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/host-grotesk": "^6.0.1",

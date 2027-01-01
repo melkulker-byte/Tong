@@ -12,30 +12,31 @@
 	<h2>What we keep</h2>
 	<ul>
 		<li><b>Your account.</b> Name, time zone and 18+ tick. No email or password.</li>
-		<li><b>Your calls.</b> Who, when, how long, who spoke how much, topic, goals, and each yes or no to recording.</li>
+		<li><b>Your calls and saved seats,</b> even unused. Who, when, length, talking time, topic, goals, and each yes or no to recording.</li>
 		<li><b>Your recaps.</b> Tips, and what you both said in recorded calls.</li>
 		<li><b>Your practice.</b> Phrases you got stuck on, the words around them, how you did and when.</li>
 		<li><b>Your blocks and reports.</b></li>
 	</ul>
-	<p>Your browser keeps practice, recaps, settings and a sign-in cookie. Anyone using it can read them. No ads or trackers.</p>
-	<p>To limit sign-ups and link guessing, we remember your internet address for about an hour, outside our database.</p>
-	<p>Anyone with your invite link can see your name, the topic and if you’re there, and take the empty seat. Until someone does, inviting again can reuse that link.</p>
+	<p>Your browser keeps practice, recaps (and which you’ve opened), settings and a sign-in cookie, for anyone using it to read. No ads or trackers.</p>
+	<p>To prevent abuse, we remember your internet address for about an hour, outside our database.</p>
+	<p>Inviting again can reuse an unused link. Anyone with an invite link can see your name, the topic and if you’re there, and take the free seat.</p>
+	<p>After a call, either of you can save the other a seat for up to a week. Home shows them the same details, and only they can take it. Turning it down, or either of you blocking or deleting, closes it.</p>
 
 	<h2>Find a partner</h2>
-	<p>This matches strangers, by voice only. It’s a test, and needs a private link.</p>
+	<p>This test matches strangers, by voice only, through a private link.</p>
 	<ul>
 		<li>They see your name before you agree to talk.</li>
-		<li>We keep who you were offered for about a day, even if you skip.</li>
-		<li>Matched calls are kept like any other, with your answer to <b>Talk to them again?</b> They see it only if you both say yes.</li>
-		<li>The link leaves a 30-day cookie with nothing about you in it. <b>Delete my data</b> doesn’t clear it.</li>
+		<li>We keep who you were offered for about a day, even if skipped.</li>
+		<li>We keep your answer to <b>Talk to them again?</b> It stays private, and seats can’t be saved, unless you both say yes.</li>
+		<li>The link leaves a 30-day cookie, with nothing about you, that <b>Delete my data</b> doesn’t clear.</li>
 	</ul>
 
 	<h2>Who helps us run Tong</h2>
 	<ul>
-		<li><b>Render</b> runs our server and database in the US, so it holds all this and any recordings. It sees your internet address and keeps our logs: call numbers, lengths, errors and that a report was made.</li>
-		<li><b>LiveKit</b> carries your calls. It gets your voice, video, name and internet address. We never ask it to record.</li>
+		<li><b>Render</b> runs our US server and database, holding all this and any recordings. It sees internet addresses and keeps our logs: call numbers, lengths, errors and that someone was reported.</li>
+		<li><b>LiveKit</b> carries your calls: voice, video, name and internet address. We never ask it to record.</li>
 	</ul>
-	<p>The rest write recaps and live help, in calls you both agreed to record. They get your name only if someone says it.</p>
+	<p>The rest write recaps and live help, if you both agreed to record. They get your name only if it’s said.</p>
 	<ul>
 		<li><b>OpenRouter</b> passes everything on. It may keep and report suspected child abuse material.</li>
 		<li><b>Cohere</b> turns the sound into words.</li>
@@ -45,27 +46,25 @@
 
 	<h2>Recording</h2>
 	<ul>
-		<li>Only sound, and only if you both say yes.</li>
-		<li>Either of you can stop it mid-call. That deletes the audio, but not help you already got.</li>
-		<li>While recording, <b>Help me</b> may send the last 15 seconds of both voices.</li>
-		<li>The audio is deleted once the recap is written, or after three failed tries. <b>The words stay in both your recaps.</b></li>
+		<li>Only sound, only if you both say yes.</li>
+		<li>Either of you can stop mid-call. That deletes the audio, not help you got.</li>
+		<li><b>Help me</b> may send the last 15 seconds of both voices.</li>
+		<li>We delete the audio once the recap is written, or after three failed tries. <b>The words stay in both your recaps.</b></li>
 		<li>The other person sees your yes or no, never your corrections.</li>
 	</ul>
 
 	<h2>Deleting</h2>
-	<p>Open <a href="/you">You</a> and choose <b>Delete my data</b>. Your account, practice, recaps, blocks and audio go right away. Your name and words leave other people’s recaps.</p>
+	<p>On <a href="/you">You</a>, <b>Delete my data</b> removes your account, practice, recaps, blocks and audio right away, and your name and words from other people’s recaps.</p>
 	<p>These stay:</p>
 	<ul>
-		<li>Each call’s details and answers, without your name.</li>
-		<li>Reports by or about you, without your name attached.</li>
-		<li>The other person’s words and tips, which may repeat yours.</li>
+		<li>Call and seat details, answers, and reports by or about you, without your name attached.</li>
+		<li>Your partner’s words and tips, which may repeat yours.</li>
 		<li>Copies in their browser, until they next open Tong.</li>
-		<li>Any backups, for up to 7 days.</li>
-		<li>Render’s and LiveKit’s logs.</li>
+		<li>Backups, for up to 7 days, and Render’s and LiveKit’s logs.</li>
 	</ul>
 	<p>Wait for unfinished recaps first, or theirs could keep your words.</p>
-	<p>Delete <b>before</b> you clear your browser or change phones. You can’t get back in after.</p>
-	<p>Never gave us a name? Your practice is only in this browser. Clear its data.</p>
+	<p>Delete <b>before</b> clearing your browser or changing phones. You can’t get back in.</p>
+	<p>Never gave a name? Just clear your browser’s data.</p>
 
 	<h2>What we don’t do yet</h2>
 	<ul>
@@ -77,7 +76,7 @@
 	</ul>
 
 	{#if contact.includes('@')}<p>Questions? Write to <a href="mailto:{contact}">{contact}</a>.</p>
-	{:else}<p class="todo"><b>Contact address missing.</b> Tong can’t go online until there’s one in <code>web/src/lib/contact.ts</code>.</p>{/if}
+	{:else}<p class="todo"><b>Contact address missing.</b> Add it in <code>web/src/lib/contact.ts</code>.</p>{/if}
 </article>
 
 <style>

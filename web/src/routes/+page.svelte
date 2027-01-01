@@ -1,21 +1,41 @@
+<script module lang="ts">
+	/** Home has had its first answers since the app opened. */
+	let asked = false;
+</script>
+
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Icon from '#lib/Icon.svelte';
+	import NextCard from '#lib/NextCard.svelte';
+	import SeatCard from '#lib/SeatCard.svelte';
 	import Night from '#lib/diner/Night.svelte';
 	import Landmark from '#lib/diner/Landmark.svelte';
+	import { nextThing } from '#lib/next.ts';
 	import { partner } from '#lib/partner.svelte.ts';
-	import { store } from '#lib/store.svelte.ts';
+	import { saved } from '#lib/saved.svelte.ts';
+	import { store, sync } from '#lib/store.svelte.ts';
 	import { count } from '#lib/time.ts';
+	import type { Recap } from '#lib/types/Recap.ts';
 
-	const now = Date.now();
-	onMount(() => void partner.check());
-	const due = $derived(store.moments.filter((m) => !m.closed_at && m.review.due_at <= now));
-	const last = $derived(store.recaps[0]);
+	let now = $state(Date.now()), ready = $state(asked);
+	onMount(() => {
+		void partner.check();
+		// A recap may have been finished since you left it.
+		const news = !asked || store.recaps.some((r) => r.status === 'working') ? sync() : undefined;
+		// The first time, wait for the answers, so a card doesn't change under your finger. A slow connection doesn't hold it up for long.
+		void Promise.race([Promise.all([saved.check(), news]), new Promise((ok) => setTimeout(ok, 1500))]).then(() => { ready = asked = true; });
+	});
+	// Recaps and moments are saved on this device, so their cards work without signal. A seat needs signal, and hides without it.
+	const next = $derived(nextThing({ seat: saved.seat, recaps: store.recaps, opened: store.opened, moments: store.moments }, now));
+	const card = $derived(ready || next?.kind === 'seat' ? next : null);
+	const last = $derived(next?.kind === 'recap' && next.recap === store.recaps[0] ? undefined : store.recaps[0]);
+	const about = (r: Recap) => r.again?.both ? 'You both want to talk again' : r.status === 'working' ? 'Your recap is on its way' : r.fixes.length ? `${count(r.fixes.length, 'moment')} worth another look` : r.mission;
 	const minutes = $derived(Math.round((store.me?.spoken_ms ?? 0) / 60_000));
 	const nights = $derived(store.me?.week.filter(Boolean).length ?? 0);
 </script>
 
-<div class="home">
+<svelte:document onvisibilitychange={() => { if (!document.hidden) now = Date.now(); }} />
+<div class={['home', { carded: card }]}>
 	<Night />
 	<div class="hello">
 		<h1>There’s a seat free</h1>
@@ -23,14 +43,17 @@
 	</div>
 	<Landmark />
 	<div class="panel">
+		{#if card}
+			<div class="card">
+				{#if card.kind === 'seat'}{#key card.seat.code}<SeatCard seat={card.seat} />{/key}
+				{:else if card.kind === 'recap'}<NextCard title="Your recap with {card.recap.partner} is ready" about={about(card.recap)} href="/talks/{card.recap.call_id}" action="Open your recap" />
+				{:else}<NextCard title="Go back to that moment" about={card.moment.goal} href="/practice?m={card.moment.id}" action="Practice this moment" />{/if}
+			</div>
+		{/if}
 		<div class={['actions', { pair: partner.open }]}>
 			{#if partner.open}<a class="cta" href="/partner" data-haptic="press"><Icon name="mic" />Find a partner</a>{/if}
 			<a class="cta" href="/invite" data-haptic="press"><Icon name="cam" />Invite a friend</a>
-			<a class="ghost" href="/practice" data-haptic="step">
-				<Icon name="practice" />
-				{#if due[0]}<span>Go back to that moment<small>{due[0].goal}</small></span>
-				{:else}Practice on your own{/if}
-			</a>
+			<a class="ghost" href="/practice" data-haptic="step"><Icon name="practice" />Practice on your own</a>
 		</div>
 		<a class="try" href="/demo?match" data-cue="press"><Icon name="play" />Try a demo</a>
 	</div>
@@ -39,7 +62,7 @@
 	<section class="recent" aria-label="Your week">
 		{#if last}
 			<a class="row" href="/talks/{last.call_id}">
-				<span><b>Your talk with {last.partner}</b>{last.again?.both ? 'You both want to talk again' : last.status === 'working' ? 'Your recap is on its way' : last.fixes.length ? `${count(last.fixes.length, 'moment')} worth another look` : last.mission}</span>
+				<span><b>Your talk with {last.partner}</b>{about(last)}</span>
 				<Icon name="arrow" />
 			</a>
 		{/if}
@@ -66,9 +89,9 @@
 	.panel { display: grid; justify-items: center; gap: 11px; }
 	.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(100%, 550px); }
 	.actions a { min-height: 61px; font-size: 18px; }
+	.card { width: min(100%, 550px); }
 	.actions .ghost { background: #2a2723; }
 	.pair .ghost { grid-column: 1 / -1; }
-	.ghost small { display: block; font-size: 14px; color: var(--pale); font-weight: 475; max-width: 30ch; margin-top: 3px; }
 	.try { display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; min-height: 44px; font-weight: 545; font-size: 16px; color: var(--pale); }
 	.try :global(svg) { width: 17px; height: 17px; }
 	.recent { max-width: 580px; margin: 0 auto; padding: 12px 18px calc(44px + var(--tabs)); }
@@ -95,6 +118,9 @@
 	@media (max-height: 690px) {
 		.home { padding-block: calc(var(--bar) + 14px) calc(var(--tabs) + 4px); }
 		.hello p { font-size: 16px; margin-top: 7px; }
+		/* Leaves the diner some room. */
+		.carded .hello p { display: none; }
+		.card { margin-bottom: 7px; }
 		.actions a { min-height: 49px; }
 		.actions { gap: 8px; }
 		.panel { gap: 1px; }

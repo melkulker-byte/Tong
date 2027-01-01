@@ -69,7 +69,7 @@ Then put an address people can write to about their data in [contact.ts](web/src
 | `testers` | People who open your private link. They're matched only with each other. |
 | `on` | **Anyone who says they're 18.** The server writes a warning in its log each time it starts. |
 
-**To test it with people you know,** make up a code of at least 16 random letters and digits, and set it as `MATCHING_CODE` with `MATCHING` on `testers`. Then send them `https://YOUR-ADDRESS/partner#THE-CODE`. Anyone with that link can get in, so share it privately. A new code shuts out everyone who had the old one, and so does `off`. Calls they're in end as soon as their page reconnects.
+**To test it with people you know,** make up a code of at least 16 random letters and digits, and set it as `MATCHING_CODE` with `MATCHING` on `testers`. Then send them `https://YOUR-ADDRESS/partner#THE-CODE`. Anyone with that link can get in, so share it privately. A new code shuts out everyone who had the old one, and so does `off`. Calls they're in end as soon as their page reconnects. Seats they saved for each other disappear from Home, and close when either of them tries to sit down.
 
 **Before you set it to `on`,** [PLAN.md](PLAN.md) and [STACK.md](STACK.md) ask for all of these. None of them exists yet, and Melih and Aayush decide how each one works:
 
@@ -89,7 +89,7 @@ Before real people use Tong, change both `plan` lines in [render.yaml](render.ya
 
 ## Good to know
 
-- **Limits:** 20 sign-ups an hour per network, 20 invites a day and 10 matches an hour per person, 50 calls a day in total and 30 minutes a call. Change them with the settings in [.env.example](.env.example).
+- **Limits:** 20 sign-ups an hour per network, 20 invites a day, saved seats included, and 10 matches an hour per person, 50 calls a day in total and 30 minutes a call. Change them with the settings in [.env.example](.env.example).
 - **Updates:** every push to `main` deploys by itself. A deploy drops live calls and any recording that's waiting for its recap, so before real people use Tong, set `autoDeployTrigger` to `"off"` in [render.yaml](render.yaml) and choose **Manual Deploy** in Render when nobody is on a call.
 - **One copy only:** don't raise the number of instances. Who's in a call, and who's waiting for a partner, is kept in memory.
 - **Recordings** stay on Render's temporary storage until the recap is written. Never add a disk, because Render keeps copies of disks for 7 days.
