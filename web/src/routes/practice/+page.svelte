@@ -2,32 +2,63 @@
 	import { tick } from 'svelte';
 	import Listen from '#lib/Listen.svelte';
 	import { cue } from '#lib/diner/audio.js';
+	import { haptic } from '#lib/diner/haptics.ts';
+	import { snapshot } from '$app/navigation';
 	import { page } from '$app/state';
 	import Icon from '#lib/Icon.svelte';
 	import Person from '#lib/Person.svelte';
-	import { grade, situations } from '#lib/core.ts';
-	import { knew, miss, review, store, sync } from '#lib/store.svelte.ts';
+	import { grade, missions, situations, words } from '#lib/core.ts';
+	import { knew, miss, review, saved, store, sync } from '#lib/store.svelte.ts';
 	import { when } from '#lib/time.ts';
 	import type { Exercise } from '#lib/types/Exercise.ts';
+	import type { Mission } from '#lib/types/Mission.ts';
 	import type { Moment } from '#lib/types/Moment.ts';
 
 	type Card = { x: Exercise; moment?: Moment; situation?: string };
 	const ROUND = 5;
+	/** What the server makes for a booth. Anything else in the address is ignored. */
+	const CODE = /^[a-hjkmnp-z2-9]{12}$/;
+	const hardest = (a: Moment, b: Moment) => b.review.misses - a.review.misses || a.review.due_at - b.review.due_at;
 
 	/** What's due first, then something new. A link from a recap goes to the front. */
 	function deal(): Card[] {
 		const now = Date.now(), first = page.url.searchParams.get('m');
 		const open = store.moments.filter((m) => m.id === first || (!m.closed_at && m.review.due_at <= now));
-		open.sort((a, b) => +(b.id === first) - +(a.id === first) || b.review.misses - a.review.misses || a.review.due_at - b.review.due_at);
+		open.sort((a, b) => +(b.id === first) - +(a.id === first) || hardest(a, b));
 		const met = new Set([...store.known, ...store.moments.map((m) => m.situation_id)]);
-		const fresh = situations.filter((s) => !met.has(s.id));
+		const fresh = situations.filter((s) => !met.has(s.id) && !saved(s.better));
 		return [...open.map((m) => ({ x: m, moment: m })), ...fresh.map((s) => ({ x: s, situation: s.id }))].slice(0, ROUND);
 	}
 
-	let cards = $state.raw(deal()), i = $state(0);
+	/** The lines for one conversation, then the moment you miss most. Never a twist: those are a surprise. */
+	function warmUp(m: Mission): Card[] {
+		const skip = [...m.goals, ...missions.flatMap((x) => x.twists)].map((g) => words(g.help.better));
+		const stuck = store.moments.filter((x) => !x.closed_at && !skip.includes(words(x.better))).sort(hardest);
+		return [...m.goals.map((g) => ({ x: g.help, situation: `${m.id}/${g.id}` })), ...stuck.slice(0, 1).map((x) => ({ x, moment: x }))];
+	}
+
+	let cards = $state.raw<Card[]>([]), i = $state(0);
+	let mission = $state.raw<Mission>(), seat = $state<string>(), asked = '';
 	let typed = $state(''), say = $state(''), tips = $state(0);
 	let step = $state<'ask' | 'compare' | 'done'>('ask');
 	let field = $state<HTMLInputElement>(), next = $state<HTMLButtonElement>();
+	function begin() {
+		asked = page.url.search;
+		const q = page.url.searchParams, code = q.get('seat') ?? '';
+		mission = missions.find((m) => m.id === q.get('for'));
+		seat = CODE.test(code) ? code : undefined;
+		cards = mission ? warmUp(mission) : deal();
+		i = 0; typed = ''; say = ''; tips = 0; step = 'ask';
+	}
+	begin();
+	// A reload or the back button returns to the same card of a warm-up. The Practice tab leaves it without leaving this page.
+	const turned = () => { if (page.url.search !== asked) begin(); };
+	snapshot({
+		id: 'warm-up',
+		capture: () => (step === 'done' ? i + 1 : i),
+		restore: (n) => { turned(); if (mission) i = n; },
+		reset: turned
+	});
 	const card = $derived(cards[i]);
 	const phrase = $derived(step !== 'ask' ? card?.x.better : card?.x.cue);
 	let feedback = $state<HTMLElement>();
@@ -42,12 +73,14 @@
 	function finish(right: boolean, words: string) {
 		const c = card!;
 		const outcome = !right || tips > 2 ? 'missed' : tips ? 'with_help' : 'knew';
+		const kept = c.moment ?? saved(c.x.better);
 		let m: Moment | undefined;
-		if (c.moment) m = review(c.moment, outcome);
+		if (kept) m = review(kept, outcome);
 		else if (outcome === 'knew') knew(c.situation!);
 		else m = miss(c.situation!);
-		say = m ? `${words} We’ll bring this back ${when(m.review.due_at).replace('now', 'soon')}.` : words;
+		say = m && !m.closed_at ? `${words} We’ll bring this back ${when(m.review.due_at).replace('now', 'soon')}.` : words;
 		step = 'done';
+		haptic(right ? 'success' : 'step');
 		cue(right ? 'check' : 'hint');
 		void reveal(true);
 	}
@@ -59,6 +92,7 @@
 		say = g.say;
 		if (g.verdict === 'different') step = 'compare';
 		else field?.focus();
+		haptic('press');
 		cue('hint');
 		void reveal();
 	}
@@ -68,12 +102,14 @@
 		if (tips > 2) { finish(false, x.why); }
 		else {
 			if (matchMedia('(pointer: fine)').matches) field?.focus();
+			haptic('step');
 			cue('hint');
 			void reveal();
 		}
 	}
 	function move() {
 		i++; typed = ''; say = ''; tips = 0; step = 'ask';
+		haptic(i >= cards.length ? 'success' : 'step');
 		if (i >= cards.length) sync();
 		else {
 			if (matchMedia('(pointer: fine)').matches) field?.focus({ preventScroll: true });
@@ -83,8 +119,6 @@
 	function again() { cards = deal(); i = 0; window.scrollTo(0, 0); }
 </script>
 
-<svelte:head><title>Practice · Tong</title></svelte:head>
-
 {#if card}
 	<div class={['solo', { done: step === 'done' }]}>
 		<div class="still">
@@ -92,7 +126,7 @@
 			<div class="shade"></div>
 			{#if phrase}{#key phrase}<Listen text={phrase} />{/key}{/if}
 			{#key i + step}
-			<div class="subs">
+			<div class={['subs', { reveal: i > 0 || step !== 'ask' }]}>
 				{#if step !== 'ask'}<b lang="es">{card.x.better}</b><span>{card.x.better_en}</span>
 				{:else if card.x.cue}<b lang="es">{card.x.cue}</b><span>{card.x.cue_en}</span>
 				{:else}<span>{card.x.scene}</span>{/if}
@@ -105,7 +139,7 @@
 				<div aria-hidden="true">{#each cards as _, n (n)}<i class={{ reached: n <= i }}></i>{/each}</div>
 			</div>
 			{#key i}
-				<div class="question">
+				<div class={['question', { reveal: i > 0 }]}>
 					<p class="where">{card.x.scene}</p>
 					<h1>{card.x.goal}</h1>
 				</div>
@@ -130,8 +164,14 @@
 			</div>
 		</form>
 	</div>
+{:else if mission}
+	<div class="page reveal">
+		<h1 class="ready" tabindex="-1" {@attach (el) => el.focus({ preventScroll: true })}>Ready when you are</h1>
+		<p>If a line slips away in the call, press <b>Help me</b>.</p>
+		{#if seat}<a class="cta" href="/booth/{seat}">Take your seat</a>{:else}<a class="cta" href="/invite"><Icon name="cam" />Use it in a real call</a>{/if}
+	</div>
 {:else}
-	<div class="page">
+	<div class={['page', { reveal: i > 0 }]}>
 		<h1>{cards.length ? 'Nice work' : 'Nothing’s waiting'}</h1>
 		{#if waiting.length}<p>These come back when you’re about to forget them. Say one in a call without help and it’s done.</p>
 		{:else}<p>You’ve answered everything here. Talk to someone to find your next moments.</p>{/if}
@@ -147,7 +187,7 @@
 <style>
 	.solo { min-height: var(--view, 100dvh); display: grid; grid-template-rows: minmax(252px, 1fr) auto; padding-bottom: var(--tabs); }
 	.still { position: relative; overflow: hidden; background: #32241c; }
-	.still .subs { position: absolute; z-index: 3; inset: auto 20px 26px; margin: auto; animation: rise .34s var(--ease); }
+	.still .subs { position: absolute; z-index: 3; inset: auto 20px 26px; margin: auto; }
 	.still .shade { background: linear-gradient(#120e0bbb, transparent 31%, transparent 44%, #120d09db 87%); }
 	.reply { display: grid; gap: 17px; width: min(100%,565px); margin: auto; padding: 21px var(--gutter) 24px; }
 	.round, .under { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
@@ -155,10 +195,11 @@
 	.round div { display: flex; gap: 4px; }
 	.round i { width: 22px; height: 4px; border-radius: 4px; background: var(--rise); transition: background-color .26s; }
 	.round i.reached { background: var(--lamp); }
-	.question { animation: rise .28s var(--ease); }
+	.reveal { animation: rise .28s var(--ease); }
 	.where { color: var(--pale); line-height: 1.38; margin-bottom: 9px; text-wrap: pretty; }
 	h1 { font-size: clamp(27px, 7vw, 34px); }
 	.page h1 { font-size: clamp(38px, 9vw, 56px); }
+	.ready { outline: none; }
 	.field { margin-top: 4px; }
 	.field button { display: grid; place-items: center; width: 50px; border-radius: 14px; background: var(--night); color: var(--cream); }
 	.field button:hover:enabled { background: var(--rise); }

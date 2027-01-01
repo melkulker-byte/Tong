@@ -6,9 +6,10 @@ mod jobs;
 mod learn;
 mod limits;
 mod live;
+mod matching;
 
 use anyhow::{Context, ensure};
-use axum::{Router, extract::DefaultBodyLimit, http::{HeaderValue, header}, middleware, response::Response, routing::{delete, get, post}};
+use axum::{Router, extract::DefaultBodyLimit, http::{HeaderValue, header}, middleware, response::Response, routing::{delete, get, post, put}};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::{net::SocketAddr, path::PathBuf, sync::Arc, time::{SystemTime, UNIX_EPOCH}};
 use tower_http::services::{ServeDir, ServeFile};
@@ -30,6 +31,9 @@ pub struct Config {
     /// Across everyone, so a busy day can't become a big bill.
     pub calls_per_day: i64,
     pub longest_call: i64,
+    pub matching: matching::Switch,
+    /// How long two matched people have to sit down.
+    pub sit_ms: i64,
 }
 
 pub struct Inner {
@@ -37,6 +41,7 @@ pub struct Inner {
     pub cfg: Config,
     pub ai: ai::Ai,
     pub hub: live::Hub,
+    pub queue: matching::Queue,
     pub limits: limits::Limits,
     pub wake: tokio::sync::Notify,
 }
@@ -101,6 +106,8 @@ async fn main() -> anyhow::Result<()> {
         sign_ups_per_hour: number("SIGN_UPS_PER_HOUR", "20")?,
         calls_per_day: number("CALLS_PER_DAY", "200")?,
         longest_call: (number::<f64>("CALL_MINUTES", "30")? * 60_000.0) as i64,
+        matching: matching::Switch::read(&var("MATCHING", "off"), var("MATCHING_CODE", ""))?,
+        sit_ms: (number::<f64>("SIT_SECONDS", "10")? * 1000.0) as i64,
     };
     // Everyone knows the practice secret, so online it would let anyone into any call.
     ensure!(!cfg.https || cfg.livekit_secret != "secret", "Set LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET before putting Tong online.");
@@ -108,10 +115,11 @@ async fn main() -> anyhow::Result<()> {
     let ai = ai::Ai::new(&speech, &speech_key, &tutor, &tutor_key, &var("TUTOR_MODEL", "qwen/qwen3.6-35b-a3b"))?;
     tracing::info!(speech = ai.speech.is_some(), tutor = ai.tutor.is_some(), "models connected");
     let web = PathBuf::from(var("WEB_DIR", "web/build"));
-    let app: App = Arc::new(Inner { db, cfg, ai, hub: Default::default(), limits: Default::default(), wake: Default::default() });
+    let app: App = Arc::new(Inner { db, cfg, ai, hub: Default::default(), queue: Default::default(), limits: Default::default(), wake: Default::default() });
 
     tokio::spawn(jobs::work(app.clone()));
     tokio::spawn(jobs::sweep(app.clone()));
+    tokio::spawn(matching::work(app.clone()));
 
     let api = Router::new()
         .route("/players", post(auth::sign_up))
@@ -119,8 +127,13 @@ async fn main() -> anyhow::Result<()> {
         .route("/sync", post(learn::sync))
         .route("/recaps", get(learn::recaps))
         .route("/recaps/{call}", get(learn::recap))
+        .route("/recaps/{call}/again", put(matching::answer))
+        .route("/matching", get(matching::open))
+        .route("/matching/tester", post(matching::tester))
+        .route("/matching/line", get(matching::connect))
         .route("/calls", post(calls::create))
         .route("/calls/{code}", get(calls::invite))
+        .route("/calls/{code}/mission", put(calls::change))
         .route("/calls/{code}/join", post(calls::join))
         .route("/calls/{code}/live", get(live::connect))
         .route("/calls/{code}/audio", post(calls::audio).layer(DefaultBodyLimit::max(1 << 20)))

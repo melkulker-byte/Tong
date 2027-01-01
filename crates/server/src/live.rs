@@ -1,7 +1,7 @@
 //! The shared state of a call: who's here, who agreed to record, and which goals are done.
 
 use crate::{App, auth::Player, calls::{self, Call}, error::Result, now};
-use axum::{extract::{Path, State, ws::{Message, WebSocket, WebSocketUpgrade}}, response::Response};
+use axum::{extract::{Path, State, ws::{Message, WebSocket, WebSocketUpgrade}}, http::HeaderMap, response::Response};
 use futures_util::{SinkExt, StreamExt};
 use sqlx::types::Json as Db;
 use std::{collections::HashMap, sync::Mutex, time::Duration};
@@ -73,7 +73,10 @@ async fn snapshot(app: &App, call: Uuid) -> Result<Live> {
     let names: HashMap<Uuid, String> = sqlx::query_as::<_, (Uuid, String)>("SELECT id, name FROM players WHERE id = ANY($1)").bind(&ids).fetch_all(&app.db).await?.into_iter().collect();
     let people = [(c.host, c.host_records), (c.guest, c.guest_records)].into_iter()
         .filter_map(|(id, record)| Some(Person { id: id?, name: names.get(&id?)?.clone(), here: app.hub.here(call, id?), record })).collect();
-    Ok(Live { people, recording: c.recording(), goals: c.goals.0, ends_at: c.started_at.map(|s| s + app.cfg.longest_call), started_at: c.started_at, ended: c.ended_at.is_some(), now: now() })
+    let (twist, recording) = (c.twist().map(|t| t.id.clone()), c.recording());
+    // The twist is saved with the goals, but it isn't one of the three.
+    let (done, goals): (Vec<_>, Vec<_>) = c.goals.0.into_iter().partition(|id| content::mission(&c.mission_id).is_some_and(|m| m.twist(c.id).id == *id));
+    Ok(Live { mission_id: c.mission_id, people, recording, goals, twist, twist_done: !done.is_empty(), ends_at: c.started_at.map(|s| s + app.cfg.longest_call), started_at: c.started_at, ended: c.ended_at.is_some(), now: now() })
 }
 
 #[derive(serde::Deserialize)]
@@ -108,7 +111,7 @@ async fn hear(app: &App, call: Uuid, me: Uuid, text: &str) -> Result<()> {
         }
         Say::Goal { id, done } => {
             let mission = content::mission(&c.mission_id);
-            if !mission.is_some_and(|m| m.goals.iter().any(|g| g.id == id)) {
+            if !mission.is_some_and(|m| m.goals.iter().chain(c.twist()).any(|g| g.id == id)) {
                 return Ok(());
             }
             let q = if done { "UPDATE calls SET goals = goals || $2 WHERE id = $1 AND NOT goals @> $2" } else { "UPDATE calls SET goals = goals - ($2 ->> 0) WHERE id = $1" };
@@ -125,8 +128,9 @@ async fn hear(app: &App, call: Uuid, me: Uuid, text: &str) -> Result<()> {
     Ok(())
 }
 
-pub async fn connect(State(app): State<App>, me: Player, Path(code): Path<String>, ws: WebSocketUpgrade) -> Result<Response> {
+pub async fn connect(State(app): State<App>, me: Player, Path(code): Path<String>, headers: HeaderMap, ws: WebSocketUpgrade) -> Result<Response> {
     let call = calls::mine(&app, &code, me.id).await?;
+    calls::still_allowed(&app, &call, &headers).await?;
     Ok(ws.max_message_size(4096).on_upgrade(move |socket| serve(app, call, me.id, socket)))
 }
 

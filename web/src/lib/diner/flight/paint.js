@@ -26,7 +26,27 @@ export function prepareHalo() {
   return halo
 }
 
+// Reuse the painted set at normal viewing distances. Hero close-ups can
+// still call the source illustration directly for pixel-sharp edges.
+export function plate(draw, x, y, w, h, scale = 2) {
+  let canvas
+  return (p) => {
+    if (!canvas) {
+      canvas = document.createElement('canvas')
+      canvas.width = Math.ceil(w * scale)
+      canvas.height = Math.ceil(h * scale)
+      const ctx = canvas.getContext('2d')
+      ctx.scale(canvas.width / w, canvas.height / h)
+      ctx.translate(-x, -y)
+      draw(paint(ctx))
+    }
+    if (p) p.c.drawImage(canvas, x, y, w, h)
+  }
+}
+
+const paths = new Map()
 export function paint(c) {
+  const lights = new Map()
   const gradients = (g, stops) => {
     stops.forEach((s, i) =>
       Array.isArray(s) ? g.addColorStop(s[0], s[1]) : g.addColorStop(i / (stops.length - 1), s),
@@ -54,7 +74,14 @@ export function paint(c) {
     c.fill()
   }
   function path(pts, fill, stroke, width = 1) {
-    const p = typeof pts === 'string' ? new Path2D(pts) : pts
+    let p = pts
+    if (typeof pts === 'string') {
+      p = paths.get(pts)
+      if (!p) {
+        p = new Path2D(pts)
+        if (paths.size < 96) paths.set(pts, p)
+      }
+    }
     if (fill) {
       c.fillStyle = fill
       c.fill(p)
@@ -89,14 +116,19 @@ export function paint(c) {
     c.save()
     c.translate(x, y)
     c.scale(rx, ry)
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, 1)
-    g.addColorStop(0, inner)
-    g.addColorStop(falloff, mid)
-    const low = Math.round(parseInt(mid.slice(-2), 16) * 0.27)
-      .toString(16)
-      .padStart(2, '0')
-    g.addColorStop(falloff + (1 - falloff) * 0.53, mid.slice(0, 7) + low)
-    g.addColorStop(1, mid.slice(0, 7) + '00')
+    const key = inner + mid + falloff
+    let g = lights.get(key)
+    if (!g) {
+      g = c.createRadialGradient(0, 0, 0, 0, 0, 1)
+      g.addColorStop(0, inner)
+      g.addColorStop(falloff, mid)
+      const low = Math.round(parseInt(mid.slice(-2), 16) * 0.27)
+        .toString(16)
+        .padStart(2, '0')
+      g.addColorStop(falloff + (1 - falloff) * 0.53, mid.slice(0, 7) + low)
+      g.addColorStop(1, mid.slice(0, 7) + '00')
+      lights.set(key, g)
+    }
     rect(-1, -1, 2, 2, g)
     c.restore()
   }

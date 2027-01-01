@@ -1,5 +1,6 @@
 import { ease, tables, first, spacing, aisle, wall, rows } from './motion'
 import { guests } from './guests'
+import { plate } from './paint'
 import { horizon } from './space'
 import { groundLight } from './soul'
 // The aisle is a stack of illustrated planes. Depth is only used for
@@ -8,7 +9,7 @@ const back = first + spacing * rows + 60,
   ceiling = 341
 
 function room(p, cam) {
-  const { c, quad, rect, light, sign, h, v, ellipse } = p
+  const { c, quad, light, v } = p
   const { cx, cy, z, x, y, f, w } = cam
   const near = Math.max(24, (f * 65) / w, -z)
   const close = f / near,
@@ -28,22 +29,29 @@ function room(p, cam) {
   stripe(-wall, 0, wall, 0, v(y0, cam.h - y0, '#c39672', '#514335', '#161613'))
   // Alternate opaque tiles and open spaces to avoid hairlines between tiles.
   const pitch = 73
+  // Batch the checkerboard into one fill. Trim rows below the viewport
+  // and clip the invisible columns while the camera is still outside.
+  c.beginPath()
   for (let n = 0; n < back / pitch; n++) {
     const d = n * pitch - z
     if (d + pitch <= near) continue
     const a = f / Math.max(near, d),
       b = f / (d + pitch)
+    const by = cy + y * b
+    if (by > cam.bottom) continue
+    const ay = cy + y * a
     for (let k = -5 + (n % 2); k < 6; k += 2) {
-      const l = k * pitch
-      quad(
-        ...level(l, 0, a),
-        ...level(l + pitch, 0, a),
-        ...level(l + pitch, 0, b),
-        ...level(l, 0, b),
-        '#0c0b0b',
-      )
+      const l = k * pitch - x
+      if (cx + (l + pitch) * b < cam.left || cx + l * b > cam.right) continue
+      c.moveTo(cx + l * a, ay)
+      c.lineTo(cx + (l + pitch) * a, ay)
+      c.lineTo(cx + (l + pitch) * b, by)
+      c.lineTo(cx + l * b, by)
+      c.closePath()
     }
   }
+  c.fillStyle = '#0c0b0b'
+  c.fill()
   // The pendant reflections stretch down the glazed tiles. The lit streaks
   // converge with the architecture as the camera rises.
   for (const side of [-1, 1]) {
@@ -122,29 +130,41 @@ function room(p, cam) {
   c.save()
   c.translate(cx - x * far, y0)
   c.scale(far, far)
-  rect(-wall, -ceiling, 2 * wall, ceiling, v(-ceiling, ceiling, '#160f0d', '#4c2116', '#1c1110'))
-  light(0, -208, 326, 220, '#e8551a83', '#f4592221')
-  sign(0, -221, 1.54)
-  rect(-wall, -117, wall * 2, 117, v(-117, 117, '#3b221a', '#181513', '#503f30'))
-  for (const a of [-117, -102, -84, -62, -40])
-    rect(
-      -wall,
-      a,
-      2 * wall,
-      6,
-      h(-wall, 2 * wall, '#987964', '#ffe6b5', '#856651', '#eecc9e', '#75553d'),
-    )
-  rect(-wall, -114, wall * 2, 5, '#ff6a26')
-  for (let i = 0; i < 6; i++) {
-    const px = (i - 2.5) * 111
-    rect(px - 5, -66, 10, 63, p.chrome(px - 5, 10))
-    ellipse(px, -5, 31, 5, '#68554a')
-    rect(px - 36, -80, 72, 21, '#bd3116', 10)
-    rect(px - 36, -63, 72, 6, '#af8257', 3)
-  }
+  counter(p)
   c.restore()
   light(cx, yc, wall * far * 1.4, ceiling * far, '#ffaa5325', '#fb812210')
 }
+
+const counter = plate(
+  (p) => {
+    const { rect, h, v, light, sign, ellipse } = p
+    rect(-wall, -ceiling, 2 * wall, ceiling, v(-ceiling, ceiling, '#160f0d', '#4c2116', '#1c1110'))
+    light(0, -208, 326, 220, '#e8551a83', '#f4592221')
+    sign(0, -221, 1.54)
+    rect(-wall, -117, wall * 2, 117, v(-117, 117, '#3b221a', '#181513', '#503f30'))
+    for (const a of [-117, -102, -84, -62, -40])
+      rect(
+        -wall,
+        a,
+        2 * wall,
+        6,
+        h(-wall, 2 * wall, '#987964', '#ffe6b5', '#856651', '#eecc9e', '#75553d'),
+      )
+    rect(-wall, -114, wall * 2, 5, '#ff6a26')
+    for (let i = 0; i < 6; i++) {
+      const px = (i - 2.5) * 111
+      rect(px - 5, -66, 10, 63, p.chrome(px - 5, 10))
+      ellipse(px, -5, 31, 5, '#68554a')
+      rect(px - 36, -80, 72, 21, '#bd3116', 10)
+      rect(px - 36, -63, 72, 6, '#af8257', 3)
+    }
+  },
+  -wall - 1,
+  -430,
+  2 * wall + 2,
+  445,
+  1.25,
+)
 
 function windowPost(p) {
   const { rect, chrome } = p
@@ -153,7 +173,7 @@ function windowPost(p) {
   rect(409, -101, 23, 8, '#765a46', 3)
 }
 
-function seat(p, detailed, depth, side, cam) {
+function vinyl(p) {
   const { rect, ellipse, v, h, path, chrome } = p
   ellipse(259, -4, 155, 13, '#0605049c')
   rect(125, -59, 277, 56, '#140f0d', 7)
@@ -164,10 +184,8 @@ function seat(p, detailed, depth, side, cam) {
   for (let i = 0; i < 6; i++) {
     const x = 121 + 47 * i
     rect(x, -151, 45.7, 95, v(-151, 95, '#ef7554', [0.14, '#bf2416'], '#94130d', '#490905'), 11)
-    if (detailed) {
-      rect(x, -151, 45.7, 95, h(x, 46, '#3005088e', '#ffb27d1f', '#ff644c08', '#2c0004a2'), 11)
-      rect(x + 6, -150, 29, 3, h(x, 40, '#ffefa100', '#ffdb9a64', '#ffefa100'), 1.5)
-    }
+    rect(x, -151, 45.7, 95, h(x, 46, '#3005088e', '#ffb27d1f', '#ff644c08', '#2c0004a2'), 11)
+    rect(x + 6, -150, 29, 3, h(x, 40, '#ffefa100', '#ffdb9a64', '#ffefa100'), 1.5)
   }
   rect(116, -67, 294, 27, v(-67, 27, '#e34b2a', '#920f07', '#540907'), 13)
   rect(123, -65, 277, 1.8, '#ff9979')
@@ -176,6 +194,13 @@ function seat(p, detailed, depth, side, cam) {
   path('M115 -45V-144C115 -161 135 -164 140 -149', null, '#ffce97', 2)
   rect(111, -47, 32, 14, chrome(111, 32), 4)
   rect(112, -46, 30, 1.4, '#fff9c0a3')
+}
+
+const bench = plate(vinyl, 100, -164, 320, 176)
+const post = plate(windowPost, 408, -311, 25, 228)
+const lamp = plate((p) => pendant(p, 0), 52, -345, 388, 400, 1.25)
+
+function highlight(p, depth, side, cam) {
   // Only the chrome and piping closest to the soul catch the moving light.
   const pose = cam.pose
   const strength =
@@ -195,15 +220,26 @@ function seat(p, detailed, depth, side, cam) {
   }
 }
 
-function table(p, lit, side, index, t, detail, arrival) {
+const pedestal = plate(
+  ({ ellipse, rect, chrome, h }) => {
+    ellipse(254, -2, 78, 10, '#18131396')
+    ellipse(254, -8, 65, 7, '#716761')
+    rect(242, -87, 24, 82, chrome(242, 24))
+    rect(239, -21, 30, 16, chrome(239, 30), 4)
+    ellipse(254, -6, 62, 4, h(192, 124, '#756659', '#ded0bd', '#49403c', '#c6b19a'))
+  },
+  174,
+  -89,
+  160,
+  99,
+)
+
+function table(p, lit, side, index, t, scale, cam) {
+  const { arrival } = cam
   const booth = tables[index * 2 + (side + 1) / 2]
   const { rect, h, v, path, line, ellipse, light, chrome } = p
-  ellipse(254, -2, 78, 10, '#18131396')
-  ellipse(254, -8, 65, 7, '#716761')
-  rect(242, -87, 24, 82, chrome(242, 24))
-  rect(239, -21, 30, 16, chrome(239, 30), 4)
-  ellipse(254, -6, 62, 4, h(192, 124, '#756659', '#ded0bd', '#49403c', '#c6b19a'))
-  if (booth.occupied) guests(p, booth.id, t, detail)
+  pedestal(p)
+  if (booth.occupied) guests(p, booth.id, t, scale, cam.low)
   rect(121, -93, 278, 20, v(-93, 20, '#edb888', '#f6debd', '#493c34', '#998578', '#49382f'), 7)
   rect(120, -95, 280, 11, '#ffdeb4', 5)
   rect(125, -95, 270, 2, '#fff4da')
@@ -314,6 +350,12 @@ function pendant(p, lit) {
   light(246, -121, 192, 172, '#ffbb632a', '#ff98260f')
 }
 
+// Bake stationary art once while the home screen is idle. Each function
+// also initializes on demand for a direct entry into matchmaking.
+export function prepareSet() {
+  for (const draw of [counter, post, bench, lamp, pedestal]) draw()
+}
+
 export function interior(p, cam, drawSoul) {
   const { z, x, y, f, cx, cy, w, h, t, seat: stop, arrival } = cam
   const { c, light } = p
@@ -335,28 +377,25 @@ export function interior(p, cam, drawSoul) {
         sy = cy + y * s
       for (const side of [-1, 1]) {
         const visible = sx + side * s * (aisle - 8)
-        if (side > 0 ? visible > w : visible < 0) continue
-        if ((sx + side * s * wall < 0 && side > 0) || (sx + side * s * wall > w && side < 0))
-          continue
+        if (side > 0 ? visible > cam.right : visible < cam.left) continue
+        if (side > 0 ? sx + s * 432 < cam.left : sx - s * 432 > cam.right) continue
         c.save()
         c.translate(sx, sy)
         c.scale(side * s, s)
         if (!isTable) {
-          windowPost(p)
+          if (s > 1.2) windowPost(p)
+          else post(p)
           c.scale(1, 0.824)
-          seat(p, s > (cam.low ? 0.64 : 0.32), depth, side, cam)
+          if (s > 1.2) vinyl(p)
+          else bench(p)
+          highlight(p, depth, side, cam)
         } else {
           const lit = stop && stop.row === i && stop.side === side ? ease(arrival, 0, 0.42) : 0
-          table(
-            p,
-            lit ? ease(arrival, 1.93, 2.22) : 0,
-            side,
-            i,
-            t,
-            s > (cam.low ? 0.57 : 0.3),
-            arrival,
-          )
-          if (sy - 116 * s >= 0) pendant(p, lit)
+          table(p, lit ? ease(arrival, 1.93, 2.22) : 0, side, i, t, s, cam)
+          if (sy - 116 * s >= 0) {
+            if (lit || s > 0.95) pendant(p, lit)
+            else lamp(p)
+          }
           // Highlights on the polished floor.
           if (sy < h) light(247, 19, 41, 106, '#ffbb6b4f', '#ff783516')
         }

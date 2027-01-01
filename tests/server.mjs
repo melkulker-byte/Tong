@@ -33,12 +33,17 @@ export async function start(port, db, env = {}) {
   }).listen(0, '127.0.0.1');
   await new Promise(r => models.once('listening', r));
   const url = `http://127.0.0.1:${models.address().port}/v1`;
-  const sql = q => execSync(`docker compose exec -T db psql -U tong -d postgres -c "${q}"`, { stdio: 'pipe', cwd: root });
+  const sql = (q, on = 'postgres') => execSync(`docker compose exec -T db psql -U tong -d ${on} -qtAc "${q}"`, { stdio: 'pipe', cwd: root, encoding: 'utf8' }).trim();
   sql(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`); sql(`CREATE DATABASE ${db}`);
-  const server = spawn(join(root, 'target/debug/tong-server'), { cwd: root, stdio: 'inherit', env: { ...process.env, LISTEN: `127.0.0.1:${port}`, DATABASE_URL: `postgres://tong:tong-local@127.0.0.1:5433/${db}`, SPEECH_URL: url + (env.ROUTER ?? ''), TUTOR_URL: url + (env.ROUTER ?? ''), OPENROUTER_API_KEY: '', AUDIO_DIR: audioDir, LIVEKIT_URL: 'ws://127.0.0.1:7880', LIVEKIT_API_KEY: 'devkey', LIVEKIT_API_SECRET: 'secret', PUBLIC_URL: '', ...env } });
+  const run = more => spawn(join(root, 'target/debug/tong-server'), { cwd: root, stdio: 'inherit', env: { ...process.env, MATCHING: '', MATCHING_CODE: '', LISTEN: `127.0.0.1:${port}`, DATABASE_URL: `postgres://tong:tong-local@127.0.0.1:5433/${db}`, SPEECH_URL: url + (env.ROUTER ?? ''), TUTOR_URL: url + (env.ROUTER ?? ''), OPENROUTER_API_KEY: '', AUDIO_DIR: audioDir, LIVEKIT_URL: 'ws://127.0.0.1:7880', LIVEKIT_API_KEY: 'devkey', LIVEKIT_API_SECRET: 'secret', PUBLIC_URL: '', ...env, ...more } });
+  let server = run();
   const origin = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 80; i++) {
-    try { if ((await fetch(origin + '/api/health')).ok) return { ai, origin, audioDir, stop() { server.kill(); models.close(); } }; } catch { await sleep(100); }
-  }
-  throw new Error('The server did not start. Is the database up, and is it built?');
+  const up = async () => {
+    for (let i = 0; i < 80; i++) { try { if ((await fetch(origin + '/api/health')).ok) return; } catch { await sleep(100); } }
+    throw new Error('The server did not start. Is the database up, and is it built?');
+  };
+  await up();
+  /** The same database with other settings. */
+  const restart = async more => { const gone = new Promise(r => server.once('exit', r)); server.kill('SIGKILL'); await gone; server = run(more); await up(); };
+  return { ai, origin, audioDir, sql: q => sql(q, db), restart, stop() { server.kill(); models.close(); } };
 }

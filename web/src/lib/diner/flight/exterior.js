@@ -1,9 +1,11 @@
 import { ease } from './motion'
 import { guests } from './guests'
+import { plate } from './paint'
 
-function reflection(p, t) {
-  const { c, rect, ellipse, line, light, h, v } = p
-  c.save()
+// These soft pools of light share a plane. Composite them once so the
+// doorway doesn't need dozens of overlapping gradients per frame.
+function spill({ light, rect, v }) {
+  light(0, -198, 866, 514, '#f6983596', '#e8651638')
   light(0, 7, 930, 127, '#ffb35d7c', '#ff591732')
   light(0, 120, 826, 233, '#db7d334c', '#fb883219')
   rect(-589, 6, 1178, 238, v(6, 238, '#33211b87', '#fda35a0d', '#e3703200'))
@@ -16,6 +18,13 @@ function reflection(p, t) {
     light(i * 576, 108, 85, 201, '#ffb24329', '#ff6b2120')
     light(i * 257, 235, 445, 33, '#ff422848', '#ff792220')
   }
+}
+const reflectedLight = plate(spill, -930, -712, 1860, 1072, 0.5)
+
+function reflection(p, t) {
+  const { c, ellipse, line, h } = p
+  reflectedLight(p)
+  c.save()
   for (let i = 0; i < 4; i++) {
     const n = (t * 0.22 + i * 0.25) % 1
     const k = 660 + n * 440
@@ -40,7 +49,7 @@ function reflection(p, t) {
   c.restore()
 }
 
-function wing(p, side, t) {
+function wing(p, side, t, scale, low) {
   const { rect, ellipse, light, h, v, path, line, c } = p
   c.save()
   c.beginPath()
@@ -66,7 +75,13 @@ function wing(p, side, t) {
       c.save()
       c.translate(x - 131, -60)
       c.scale(0.526, 0.526)
-      guests(p, x === 194 ? (side < 0 ? 0 : 1) : x === 347 ? 2 : side < 0 ? 4 : 6, t, false)
+      guests(
+        p,
+        x === 194 ? (side < 0 ? 0 : 1) : x === 347 ? 2 : side < 0 ? 4 : 6,
+        t,
+        scale * 0.526,
+        low,
+      )
       c.restore()
     }
     rect(x - 49, -110, 98, 7, '#ffdfa5', 3)
@@ -105,6 +120,7 @@ function door(p, opening, sourceX, sourceY, strength) {
   const { c, rect, h, v, chrome, light, line } = p
   rect(116, -310, 19, 308, '#853d28')
   rect(118, -310, 7, 308, '#f8cc94')
+  if (opening * 122 >= 119) return
   c.save()
   c.beginPath()
   c.rect(0, -308, 118, 308)
@@ -151,6 +167,17 @@ export function exterior(p, cam) {
   c.translate(ox, oy)
   c.scale(s, s)
   const opening = ease(z, -605, -217)
+  if (
+    opening === 1 &&
+    ox - 118 * s <= 0 &&
+    ox + 118 * s >= w &&
+    oy - 298 * s < 0 &&
+    oy - 12 * s > h
+  ) {
+    c.restore()
+    cam.inside()
+    return
+  }
   // Keep the sky visible through the far windows. The light on the
   // facade used to flood the open doorway and vanish in one frame when
   // the exterior left the frustum. Only the sliding glass should tint it.
@@ -159,13 +186,13 @@ export function exterior(p, cam) {
   c.rect(-1100, -712, 2200, 1100)
   c.rect(-118, -310, 236, 310)
   c.clip('evenodd')
-  light(0, -198, 866, 514, '#f6983596', '#e8651638')
   reflection(p, t)
   c.restore()
   for (const side of [-1, 1]) {
+    if (side < 0 ? ox - 118 * s < 0 : ox + 118 * s > w) continue
     c.save()
     c.scale(side, 1)
-    wing(p, side, t)
+    wing(p, side, t, s, cam.low)
     c.restore()
   }
   c.restore()
@@ -176,6 +203,9 @@ export function exterior(p, cam) {
     c.beginPath()
     c.rect(ox - 118 * s, oy - 310 * s, 236 * s, 310 * s)
     c.clip()
+    cam.left = Math.max(0, ox - 118 * s)
+    cam.right = Math.min(w, ox + 118 * s)
+    cam.bottom = Math.min(h, oy)
     cam.inside()
     c.globalAlpha = 1 - ease(z, -1100, -715)
     rect(
@@ -209,14 +239,7 @@ export function exterior(p, cam) {
   rect(-146, 0, 292, 7, v(0, 7, '#f7d5ad', '#3b2e2a'))
   if (oy - 298 * s >= 0) {
     rect(-625, -345, 1250, 46, v(-345, 46, '#210e08', '#5e2e18', '#371809'), 20)
-    rect(
-      -644,
-      -354,
-      1288,
-      42,
-      v(-354, 42, '#fc9858', '#ba3922', '#8f301d'),
-      21,
-    )
+    rect(-644, -354, 1288, 42, v(-354, 42, '#fc9858', '#ba3922', '#8f301d'), 21)
     const cap =
       'M-658 -332C-695 -399 -550 -406 -388 -406H388C550 -406 695 -399 658 -332Q651 -324 632 -324H-632Q-651 -324 -658 -332Z'
     p.path(cap, v(-406, 82, '#ff7749', '#eb4b2d', '#d33c25', '#ba2816'))

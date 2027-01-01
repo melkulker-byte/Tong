@@ -101,7 +101,7 @@ function startCapture({ seconds, rate }) {
     if (!i) result = audio.startRendering()
     else await audio.resume()
     if (next) await next
-    return document.querySelector('.cinema h1,main h1')?.innerText
+    return (document.querySelector('.cinema h1') ?? document.querySelector('main h1'))?.innerText
   }
   window.samples = async () => {
     if (!pending.length) throw Error('Expected embedded sound sources to decode')

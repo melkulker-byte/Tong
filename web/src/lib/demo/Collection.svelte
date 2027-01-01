@@ -1,13 +1,12 @@
 <script>
   import ModeArt from './ModeArt.svelte'
-  import Clink from './Clink.svelte'
-  let { title, intro, mode, children, extra } = $props()
+  let { title, intro, mode, illustration: Illustration, children, extra } = $props()
 </script>
 
 <section class="collection">
   <div class="lead">
     <div class="miniature">
-      {#if mode === 0}<Clink />{:else}<ModeArt {mode} compact />{/if}
+      {#if Illustration}<Illustration />{:else}<ModeArt {mode} compact />{/if}
     </div>
     <h1>{title}</h1>
     <p>{intro}</p>

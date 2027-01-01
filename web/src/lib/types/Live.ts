@@ -4,7 +4,15 @@ import type { Person } from "./Person";
 /**
  * Everything about a call that both people should see the same way.
  */
-export type Live = { people: Array<Person>, goals: Array<string>, started_at: number | null, 
+export type Live = { mission_id: string, people: Array<Person>, goals: Array<string>, 
+/**
+ * The id of the surprise, once every goal is ticked.
+ */
+twist: string | null, 
+/**
+ * Kept out of `goals`, where a tab from before twists would count "4 of 3".
+ */
+twist_done: boolean, started_at: number | null, 
 /**
  * Calls have a time limit, because every minute costs money.
  */

@@ -152,6 +152,9 @@ try {
   await click('Done')
   await p.locator('.start').click()
   await p.waitForSelector('canvas.active')
+  const portrait = await p.locator('[data-arrival]').elementHandle()
+  assert.ok(await portrait.evaluate((el) => el.closest('main').inert && el.clientWidth > 0))
+  assert.equal(await portrait.isVisible(), false, 'The waiting room must hide the lobby')
   for (const [n, wait] of [
     [1, 1700],
     [2, 2000],
@@ -174,6 +177,8 @@ try {
   await p.waitForSelector('.cinema', { state: 'detached' })
   assert.equal(await p.evaluate(() => document.activeElement.tagName), 'MAIN')
   await p.waitForSelector('[data-view="Lobby"]')
+  assert.ok(await portrait.isVisible(), 'Reveal the same portrait without remounting it')
+  await portrait.dispose()
   await p.waitForTimeout(800)
   await shot('joined')
   await click('Tong home')
@@ -190,7 +195,25 @@ try {
   assert.ok(await p.locator('.start').isVisible())
   await p.locator('.start').click()
   await p.waitForSelector('canvas.active')
-  await p.evaluate(() => window.dispatchEvent(new Event('tong:match')))
+  const cancelFades = await p.evaluate(async () => {
+    const status = document.querySelector('.cinema .status')
+    const cancel = status.querySelector('.darkbtn')
+    window.dispatchEvent(new Event('tong:match'))
+    let visible = false
+    while (status.isConnected) {
+      await new Promise(requestAnimationFrame)
+      const style = getComputedStyle(status)
+      if (style.visibility === 'hidden') return visible && Number(style.opacity) === 0
+      if (Number(style.opacity) > 0.15 && Number(style.opacity) < 0.9) {
+        const r = cancel.getBoundingClientRect()
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        if (!cancel.contains(hit)) return false
+        visible = true
+      }
+    }
+    return false
+  })
+  assert.ok(cancelFades, 'Cancel must accept taps through the fade, then leave hit testing')
   await p.waitForSelector('[data-view="Lobby"]')
   await p.waitForTimeout(810)
   await shot('joinedPhone')
@@ -238,9 +261,30 @@ try {
   await p.waitForSelector('.start')
   await p.waitForTimeout(2000)
   assert.ok(await p.locator('.start').isVisible(), 'A canceled result cannot join later')
-  // Disable new GL contexts for one run and exercise the vector reflection.
+  // Lose the actual shader context during a short match. The new canvas
+  // should take over while the existing result and camera clock continue.
   await p.evaluate(() => {
     delete document.hidden
+  })
+  await p.locator('.start').click()
+  await p.waitForSelector('canvas.active')
+  await change('tong:match')
+  const lens = await p.locator('.cinema canvas+canvas').elementHandle()
+  const lost = await lens.evaluate((canvas) => {
+    const ext = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')
+    ext?.loseContext()
+    return !!ext
+  })
+  if (lost) {
+    await lens.waitForElementState('hidden')
+    assert.ok(await p.locator('.cinema canvas+canvas').evaluate((c) => !!c.getContext('2d')))
+  }
+  await lens.dispose()
+  await p.waitForSelector('.cinema', { state: 'detached' })
+  await p.waitForSelector('[data-view="Lobby"]')
+  await click('Tong home')
+  // Disable new GL contexts for one run and exercise the vector reflection.
+  await p.evaluate(() => {
     const native = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (type, ...args) {
       return type === 'webgl2' ? null : native.call(this, type, ...args)

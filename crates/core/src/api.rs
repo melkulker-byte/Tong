@@ -13,6 +13,24 @@ macro_rules! wire {
     )*};
 }
 
+/// Where someone looking for a partner is right now.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum Line {
+    Waiting {
+        since: i64,
+        /// First in line again, because the last person didn't sit down.
+        next: bool,
+        now: i64,
+    },
+    Meet { id: Uuid, name: String, mission_id: String, sat: bool, until: i64, now: i64 },
+    /// Both sat down.
+    Booth { code: String },
+    /// No longer in line.
+    Out { why: String },
+}
+
 wire! {
     pub struct Me {
         pub id: Uuid,
@@ -30,13 +48,32 @@ wire! {
         pub reviews: Vec<ReviewEvent>,
     }
     pub struct SyncResponse { pub me: Me, pub moments: Vec<Moment> }
-    pub struct Invite { pub code: String, pub mission_id: String, pub host: String, pub mine: bool, pub open: bool }
+    pub struct Invite {
+        pub code: String,
+        pub mission_id: String,
+        pub host: String,
+        pub mine: bool,
+        pub open: bool,
+        /// Who took the other seat. Only the host is told.
+        pub guest: Option<String>,
+        /// Is the other person sitting in the booth right now?
+        pub here: bool,
+        /// Tong put you together. Voice only, and no link to send.
+        pub matched: bool,
+    }
+    /// May this person be matched? No says nothing about why.
+    pub struct Matching { pub open: bool }
     pub struct Seat { pub call_id: Uuid, pub mission_id: String, pub url: String, pub token: String }
     pub struct Person { pub id: Uuid, pub name: String, pub here: bool, pub record: bool }
     /// Everything about a call that both people should see the same way.
     pub struct Live {
+        pub mission_id: String,
         pub people: Vec<Person>,
         pub goals: Vec<String>,
+        /// The id of the surprise, once every goal is ticked.
+        pub twist: Option<String>,
+        /// Kept out of `goals`, where a tab from before twists would count "4 of 3".
+        pub twist_done: bool,
         pub started_at: Option<i64>,
         /// Calls have a time limit, because every minute costs money.
         pub ends_at: Option<i64>,

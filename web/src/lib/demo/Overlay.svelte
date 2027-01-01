@@ -4,6 +4,7 @@
   import { profile, popup, go, target, toast, rated } from './store'
   import { people } from './data'
   import { sound, audible } from '../diner/audio'
+  import HapticToggle from '../diner/HapticToggle.svelte'
   import Art from './Art.svelte'
   let box = $state(),
     date = $state(''),
@@ -39,7 +40,7 @@
     </div>
     {#if $popup === 'Menu'}
       {#each ['Play', 'Moments', 'Friends', 'Mentor', 'Profile', 'Leaderboard'] as item}
-        <button class="line" onclick={() => go(item)}>{item}<ChevronRight /></button>
+        <button class="line" data-haptic="step" onclick={() => go(item)}>{item}<ChevronRight /></button>
       {/each}
       <button class="line" onclick={() => ($popup = 'Preferences')}>
         Preferences <ChevronRight />
@@ -59,6 +60,7 @@
           {item[1]}<i class={['switch', { on: item[0] === 'sound' ? $audible : $profile[item[0]] }]}></i>
         </button>
       {/each}
+      <HapticToggle demo />
       <label>
         Conversation topic<select bind:value={$profile.interest}>
           <option>Travel</option><option>Food</option><option>Music</option>

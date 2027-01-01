@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Cups from '#lib/diner/Cups.svelte';
+	import HapticToggle from '#lib/diner/HapticToggle.svelte';
 	import Icon from '#lib/Icon.svelte';
 	import PrivacyLink from '#lib/PrivacyLink.svelte';
 	import { deleteMe, store } from '#lib/store.svelte.ts';
@@ -34,6 +35,7 @@
 		</ul>
 		<div class="row"><span><b>{store.me.streak ? count(store.me.streak, 'day') + ' in a row' : 'This week'}</b>{count(minutes, 'minute')} spoken{store.me.streak ? ' this week' : ''}</span></div>
 		<a class="row" href="/practice"><span><b>{count(store.moments.length, 'moment')} saved</b>{used ? `${used} used in a call` : 'Practice on your own'}</span><Icon name="arrow" /></a>
+		<HapticToggle />
 		<p>You’re signed in on this device only. Clearing your browser’s data signs you out for good.</p>
 		{#if asking}
 			<p class="oops">This deletes your name, moments and recaps for good. Your words also disappear from your friends’ recaps.</p>
@@ -44,6 +46,7 @@
 		<h1>{gone ? 'It’s all deleted' : 'No name needed yet'}</h1>
 		<p>Practice is saved on this device. We’ll ask for your name when you call someone.</p>
 		<a class="cta" href="/practice">Practice</a>
+		<HapticToggle />
 	{/if}
 	<p class="fine"><PrivacyLink /></p>
 	{#if oops}<p class="oops" role="alert">{oops}</p>{/if}

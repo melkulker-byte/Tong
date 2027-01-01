@@ -3,6 +3,7 @@
   import { fullShot, fastShot, stillShot } from './flight/motion.js'
   import { soundscape } from './flight/soundscape.js'
   import { bell } from './audio.js'
+  import { haptic } from './haptics'
   import Landmark from './Landmark.svelte'
 
   // Only the caller can signal a match. In a live room audio and video
@@ -28,6 +29,8 @@
 
   function match() {
     if (shot) return
+    // Once at the match signal, even for a still arrival. Never on a search loop.
+    haptic('match')
     early = duration < 5
     shot = !failed && !paused ? (early ? fastShot : fullShot) : stillShot
     matchedAt = performance.now()
@@ -106,7 +109,7 @@
         if (!paused) duration = shot ? frozenTime + a : duration + dt
         else if (duration === 0) duration = 2.25
         try {
-          cam = view.frame(duration, shot === stillShot ? -1 : a, early, needsDraw)
+          cam = view.frame(duration, shot === stillShot ? -1 : a, early, needsDraw, now)
           ready = true
           needsDraw = false
         } catch (e) {

@@ -57,10 +57,10 @@ test('anyone can read it in two minutes, at any size, without signal', async () 
  for (const [w, h] of [[320, 568], [375, 812], [1280, 800]]) {
    const p = await open(w, h);
    await p.goto('/privacy');
-   await expect(p.getByRole('heading', { level: 2 })).toHaveText(['What we keep', 'Who helps us run Tong', 'Recording', 'Deleting', 'What we don’t do yet']);
+   await expect(p.getByRole('heading', { level: 2 })).toHaveText(['What we keep', 'Find a partner', 'Who helps us run Tong', 'Recording', 'Deleting', 'What we don’t do yet']);
    assert.ok(await fits(p), `no sideways scrolling at ${w}`);
    const words = (await p.locator('article').innerText()).split(/\s+/).length;
-   assert.ok(words <= 540, `${words} words`);
+   assert.ok(words <= 600, `${words} words`);
    await shot(p, 'page');
    await p.evaluate(() => navigator.serviceWorker.ready.then(() => 0));
    await p.reload();
@@ -94,7 +94,6 @@ test('each link opens a new tab by keyboard, and never ticks a box', async () =>
    await p.getByRole('button', { name: 'Continue' }).click();
 
    // The recording question before a call.
-   await p.getByRole('button', { name: /Friday dinner/ }).click();
    const record = p.getByLabel(/Record our voices/);
    await expect(p.getByText(/OpenRouter passes the sound to Cohere/)).toBeVisible();
    for (const ticked of [false, true]) {
@@ -104,6 +103,7 @@ test('each link opens a new tab by keyboard, and never ticks a box', async () =>
      await (await follow(p, () => p.getByRole('link', { name: WHO }).click())).close();
      await expect(record).toBeChecked({ checked: ticked });
    }
+   for (const first of ['Send the link', 'Take your seat']) await expect(p.getByRole('button', { name: first })).toBeVisible();
    assert.ok(await fits(p));
    await shot(p, 'before');
    assert.match(p.url(), /\/booth\//, 'the booth is still open');

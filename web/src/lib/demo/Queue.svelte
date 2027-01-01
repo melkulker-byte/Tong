@@ -30,7 +30,7 @@
 </script>
 
 <section class={['cinema', { out: phase === 'wave', landing: $arriving }]}
-  inert={phase === 'wave' || $arriving} aria-label="Matchmaking">
+  inert={$arriving} aria-label="Matchmaking" data-soundstage>
   <Flight matched={found} bind:paused bind:ready bind:phase cover={() => go('Lobby', true)} reveal={reveal.set} {finish} />
   <div class="fade"></div>
   <div class="hud between">
@@ -44,7 +44,7 @@
           {#if paused}<Play size={17} fill="currentColor" />{:else}<Pause size={17} fill="currentColor" />{/if}
         </button>
       {/if}
-      <Sound />
+      <Sound cinematic />
     </div>
   </div>
   <div class="status column">
@@ -53,7 +53,7 @@
     </div>
     <h1 aria-live="polite">{#key status}<span class="reveal">{status}</span>{/key}</h1>
     <div class="row">
-      <button class="darkbtn" data-cue="off" onclick={() => go()}><X size={17}/>Cancel</button>
+      <button class="darkbtn" data-haptic="step" data-cue="off" onclick={() => go()}><X size={17}/>Cancel</button>
       {#if !found && ($profile.search === 'Wait' || elapsed > 13)}
         <button class="darkbtn" onclick={() => search.found()}>Simulate match</button>
       {/if}
@@ -92,8 +92,10 @@
   .status .darkbtn { padding: 0 22px; min-height: 46px; font-size: 16px; }
   h1 { font-size: clamp(27px,4.6svh,44px); font-weight: 610; line-height: 1.12; letter-spacing: -.027em; }
   h1 span { display: block; }
-  .hud, .fade, .status { transition: opacity .32s ease-out; }
-  .out .hud, .out .status, .out .fade { opacity: 0; pointer-events: none; }
+  /* Keep Cancel tappable through the fade. Visibility removes it from
+     keyboard navigation and hit testing exactly when it disappears. */
+  .hud, .fade, .status { transition: opacity .32s ease-out, visibility .32s; }
+  .out .hud, .out .status, .out .fade { opacity: 0; visibility: hidden; }
   @media (max-width:600px) {
     .hud { top: max(16px,env(safe-area-inset-top)); }
     .tools { gap: 8px; }

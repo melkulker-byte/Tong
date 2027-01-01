@@ -8,7 +8,9 @@
     "dev": "vite dev",
     "build": "vite build",
     "check": "svelte-kit sync && svelte-check && tsc -p src/service-worker --noEmit",
-    "test": "node --test --test-concurrency=1 --test-timeout=120000 tests/call.test.mjs tests/privacy.test.mjs"
+    "test": "node --test --test-concurrency=1 --test-timeout=120000 tests/call.test.mjs tests/privacy.test.mjs",
+    "test:invite": "node --test --test-timeout=60000 tests/invite.test.mjs",
+    "test:partner": "node --test --test-timeout=60000 tests/partner.test.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/host-grotesk": "^6.0.1",
@@ -25,6 +27,8 @@
     "vite": "^8.4.6"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
     "livekit-client": "^2.26.3"
   },
   "imports": {

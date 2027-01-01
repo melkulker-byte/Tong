@@ -3,12 +3,17 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createLocalAudioTrack, createLocalVideoTrack, VideoPresets, type LocalAudioTrack, type LocalVideoTrack } from 'livekit-client';
+	import Conversation from '#lib/Conversation.svelte';
+	import Goals from '#lib/Goals.svelte';
 	import Hello from '#lib/Hello.svelte';
 	import Icon from '#lib/Icon.svelte';
 	import PrivacyLink from '#lib/PrivacyLink.svelte';
+	import SendLink from '#lib/SendLink.svelte';
 	import { api, ApiError } from '#lib/api.ts';
 	import { Call } from '#lib/call.svelte.ts';
 	import { missions } from '#lib/core.ts';
+	import { noMic } from '#lib/mic.ts';
+	import { partner } from '#lib/partner.svelte.ts';
 	import BoothWait from '#lib/BoothWait.svelte';
 	import { conversation, audible } from '#lib/diner/audio.js';
 	import { warmDiner } from '#lib/diner/warm.js';
@@ -19,36 +24,82 @@
 	import type { Invite } from '#lib/types/Invite.ts';
 
 	const code = page.params.code!;
+	/** Said wherever someone is asked to record. The privacy page names the same companies. */
+	const HANDLED = 'To write it, OpenRouter passes the sound to Cohere and the words to a company that runs Qwen. We ask for companies that don’t keep them.';
 	let invite = $state<Invite | null>(null), oops = $state(''), gone = $state(false);
-	const mission = $derived(missions.find((m) => m.id === invite?.mission_id));
+	const mission = $derived(missions.find((m) => m.id === (call?.live?.mission_id ?? invite?.mission_id)));
+	/** The host's link still needs someone, so they can send it and change the conversation. */
+	const empty = $derived(!!invite?.mine && !invite.guest);
 
 	/* before the call */
 	let video = $state.raw<LocalVideoTrack | null>(null), audio = $state.raw<LocalAudioTrack | null>(null);
 	let blocked = $state(''), looking = $state(false), record = $state(sessionStorage.getItem(`record-${code}`) === 'yes'), sitting = $state(false);
 	let checked = false, disposed = false, cameraBusy = $state(false), micOff = $state(false), changing = $state(false);
 	let pending = $state.raw<Call | null>(null), journey = $state(false);
-	let firstSnapshot = true;
+	let firstSnapshot = true, left = false;
 	let declined = $state(sessionStorage.getItem(`record-${code}`) === 'no');
 	/** Remembered for this call, so a refresh doesn't take back a yes and delete the recording. */
 	function agree(yes: boolean) {
 		declined = !yes;
+		offering = false;
 		record = yes; sessionStorage.setItem(`record-${code}`, yes ? 'yes' : 'no');
 		call?.record(yes);
 	}
 
 	/* during the call */
 	let call = $state.raw<Call | null>(null);
-	let time = $state(0), list = $state(false), opener = $state(true);
+	let time = $state(0), list = $state(false), opener = $state(true), offering = $state(false);
 	let help = $state.raw<Exercise | null>(null), level = $state(0), thinking = $state(false), slow = $state('');
 	let safety = $state<HTMLDialogElement>(), why = $state(''), reporting = $state(false), reportError = $state('');
 	const live = $derived(call?.live);
 	const ringing = $derived(!live?.started_at || journey);
 	const them = $derived(call?.them);
 	const requested = $derived(!journey && live?.started_at && them?.here && them?.record && !call?.self?.record);
+	const asking = $derived(requested && !declined);
 	const goals = $derived(live?.goals ?? []);
 	/** Whole minutes, so a screen reader doesn't count every second. */
 	const minutes = $derived(live?.started_at && live.ends_at ? Math.ceil((live.ends_at - live.started_at - time) / 60_000) : 99);
 	const lines = $derived(help ? [{ kind: 'Hint', text: help.hints[0]!, es: false }, { kind: 'Start with', text: help.hints[1]!, es: true }, { kind: 'Full line', text: help.better, es: true }] : []);
+
+	/** Nobody has a live connection before they sit down, so this asks again every few seconds. */
+	let edits = 0;
+	async function refresh() {
+		if (gone || sitting || call) return;
+		const before = edits;
+		try {
+			const i = await api<Invite>('GET', `/calls/${code}`);
+			// Sitting down or changing the conversation in the meantime makes this answer old.
+			if (disposed || sitting || call || before !== edits) return;
+			if (!invite) oops = '';
+			invite = i;
+			if (!i.open) close();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) close();
+			else if (!invite) oops = (e as Error).message;
+		}
+	}
+	function close() {
+		gone = true;
+		audio?.stop();
+		video?.stop();
+		audio = video = null;
+	}
+	async function change(mission_id: string) {
+		edits++;
+		oops = '';
+		try { invite = await api<Invite>('PUT', `/calls/${code}/mission`, { mission_id }); }
+		catch (e) { oops = (e as Error).message; }
+		edits++;
+	}
+	const allowed = () => Promise.all((['microphone', 'camera'] as const).map((name) => navigator.permissions.query({ name })))
+		.then((all) => all.every((p) => p.state === 'granted')).catch(() => false);
+	/** The browser's question can cover the whole screen, so someone with a link to send gets to do that first. */
+	async function arrive() {
+		// Two people Tong matched have already said yes to each other, so they go straight to their seats.
+		if (invite?.matched) return void take();
+		if (empty && !(await allowed())) return;
+		if (!checked) void look();
+	}
 
 	async function camera() {
 		if (cameraBusy || sitting || disposed) return;
@@ -57,7 +108,7 @@
 		else {
 			try {
 				const t = await createLocalVideoTrack({ resolution: VideoPresets.h720.resolution });
-				if (disposed) t.stop();
+				if (disposed || gone) t.stop();
 				else { video = t; oops = ''; }
 			} catch { oops = 'Your camera isn’t available. You can still join with just your voice.'; }
 		}
@@ -69,12 +120,12 @@
 		blocked = '';
 		try {
 			const t = await createLocalAudioTrack({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
-			if (disposed) { t.stop(); return; }
+			if (disposed || gone) { t.stop(); return; }
 			audio = t;
 			micOff = false;
-			if (!video) await camera();
+			if (!video && !invite?.matched) await camera();
 		} catch (e) {
-			blocked = (e as Error).name === 'NotAllowedError' ? 'Your browser is blocking the microphone. Allow it from the address bar, then try again.' : 'We can’t find a microphone. Plug one in, then try again.';
+			blocked = noMic(e);
 		} finally { looking = false; }
 	}
 	async function mute() {
@@ -91,6 +142,7 @@
 		if (sitting || !audio || !store.me) return;
 		sitting = true;
 		oops = '';
+		partner.stop();
 		const c = new Call(code, store.me.id);
 		pending = c;
 		try {
@@ -109,6 +161,10 @@
 				blocked = 'Start the camera and microphone again to reconnect.';
 			}
 		} finally { pending = null; }
+	}
+	async function take() {
+		if (!audio) await look();
+		await sit();
 	}
 	async function switchDevice(device: 'mic' | 'camera') {
 		if (changing || !call) return;
@@ -139,17 +195,23 @@
 			safety?.close();
 			call?.close();
 		} catch (e) {
-			reportError = (e as Error).message;
+			if (safety?.open) reportError = (e as Error).message;
+			else { slow = (e as Error).message; setTimeout(() => (slow = ''), 4000); }
 		} finally { reporting = false; }
 	}
 
-	// However the call ends, land on the recap. A call that never started goes home.
+	function leave() {
+		left = true;
+		void call!.leave();
+	}
+
+	// However the call ends, land on the recap. A call that never started goes home, or back to the line if a match didn't show up.
 	$effect(() => {
 		if (call?.state !== 'over') return;
-		untrack(() => { const c = call!; void sync(); void goto(c.live?.started_at ? `/talks/${c.id}` : '/', { replace: true }); });
+		untrack(() => { const c = call!; void sync(); void goto(c.live?.started_at ? `/talks/${c.id}` : invite?.matched && !left ? '/partner' : '/', { replace: true }); });
 	});
 	// Sync replaces the profile on visibility changes. Never re-prompt for media.
-	$effect(() => { if (store.me && invite?.open && !call && !checked) untrack(look); });
+	$effect(() => { if (store.me && invite?.open && !call && !checked) untrack(arrive); });
 	$effect(() => {
 		// Only a genuinely waiting seat gets a flight. Someone rejoining an
 		// already-started conversation goes directly to their partner.
@@ -167,17 +229,21 @@
 	});
 
 	onMount(() => {
-		api<Invite>('GET', `/calls/${code}`).then((i) => { invite = i; gone = !i.open; }).catch((e) => { if (e instanceof ApiError && e.status === 404) gone = true; else oops = (e as Error).message; });
+		void refresh();
+		const ask = setInterval(() => { if (!document.hidden) void refresh(); }, 3000);
 		const cancelWarm = warmDiner($audible);
 		const t = setInterval(() => { time = call?.elapsed() ?? 0; }, 1000);
 		return () => {
 			disposed = true;
 			cancelWarm();
+			clearInterval(ask);
 			clearInterval(t);
 			audio?.stop();
 			video?.stop();
 			pending?.close();
 			if (call && call.state !== 'over') void call.leave();
+			// Don't keep the other person waiting for someone who walked away.
+			if (!call && !gone && invite?.matched) void api('POST', `/calls/${code}/end`).catch(() => {});
 			conversation(false);
 		};
 	});
@@ -203,11 +269,16 @@
 {/if}
 
 {#if gone}
-	<div class="page"><h1>This booth is closed</h1><p>The call has ended, or someone else took the seat. Ask for a new link, or send your own.</p><a class="cta" href="/invite">Invite a friend</a><a class="ghost" href="/">Go home</a></div>
+	<div class="page"><h1>This booth is closed</h1>{#if invite?.matched}<p>The call has ended, or {invite.host} didn’t make it.</p><a class="cta" href="/partner">Find a partner</a>{:else}<p>The call has ended, or someone else took the seat. Ask for a new link, or send your own.</p><a class="cta" href="/invite">Invite a friend</a>{/if}<a class="ghost" href="/">Go home</a></div>
 {:else if !invite || !mission}
 	<div class="page"><h1>Finding your booth</h1>{#if oops}<p class="oops" role="alert">{oops}</p><button class="ghost" onclick={() => location.reload()}>Try again</button>{/if}</div>
 {:else if !store.me}
-	<div class="page welcome"><Hello title="{invite.host} saved you a seat" button="Sit down" /><p>You’ll talk in Spanish, with help when you get stuck. No account needed.</p></div>
+	<div class="page welcome"><Hello title="{invite.host} saved you a seat" button="Sit down" /><p>{invite.here ? `${invite.host} is here.` : `${invite.host} isn’t here yet, but you can sit down and wait.`} You’ll talk in Spanish, with help when you get stuck. No account needed.</p></div>
+{:else if !call && invite.matched}
+	<div class="page"><h1>{mission.title}</h1><p>With {invite.host}. {mission.brief}</p>
+		{#if oops || blocked}<p class="oops" role="alert">{oops || blocked}</p><button class="cta" onclick={take}>Try again</button>
+		{:else}<p role="status">Taking your seat</p>{/if}
+	</div>
 {:else if !call}
 	<div class="before">
 		<div class="mirror">
@@ -219,16 +290,22 @@
 					<button class="circle" disabled={changing || sitting} aria-label="Mute microphone" aria-pressed={micOff} title={micOff ? 'Unmute' : 'Mute'} onclick={mute}><Icon name={micOff ? 'micoff' : 'mic'} /></button>
 					<button class="circle" disabled={cameraBusy || sitting} aria-label="Turn camera off" aria-pressed={!video} title={video ? 'Turn camera off' : 'Turn camera on'} onclick={camera}><Icon name={video ? 'cam' : 'camoff'} /></button>
 				</div>
+			{:else if !looking && !blocked}
+				<div class="preflight"><button class="ghost" onclick={look}><Icon name="cam" />Check your camera</button></div>
 			{/if}
 		</div>
 		<div class="set">
-			<h1>{mission.title}</h1>
-			<p>{invite.mine ? mission.brief : `With ${invite.host}. ${mission.brief}`}</p>
+			<Conversation {mission} intro={invite.mine ? '' : `With ${invite.host}. `} disabled={sitting} change={empty ? change : undefined} />
+			<p class="who" role="status">{#if invite.guest}{invite.guest} {invite.here ? 'is here.' : 'has the other seat.'}{:else if !invite.mine}{invite.host} {invite.here ? 'is here.' : 'isn’t here yet. You can sit down and wait.'}{/if}</p>
 			{#if blocked}<p class="oops" role="alert">{blocked}</p><button class="ghost" onclick={look}>Try again</button>{/if}
-			<label class="check"><input type="checkbox" checked={record} disabled={sitting} onchange={(e) => agree(e.currentTarget.checked)} /><span><b>Record our voices for a recap</b>Only if you both say yes. To write it, OpenRouter passes the sound to Cohere and the words to a company that runs Qwen. We ask for companies that don’t keep them. We delete the audio once the recap is written.</span></label>
+			<label class="check"><input type="checkbox" checked={record} disabled={sitting} onchange={(e) => agree(e.currentTarget.checked)} /><span><b>Record our voices for a recap</b>Only if you both say yes. {HANDLED} We delete the audio once the recap is written.</span></label>
 			<p class="fine"><PrivacyLink /></p>
 			{#if oops}<p class="oops" role="alert">{oops}</p>{/if}
-			<button class="cta" disabled={sitting || looking || changing || cameraBusy || !audio} onclick={sit}>{sitting ? 'Taking your seat' : 'Take your seat'}</button>
+			<div class={['go', { both: empty }]}>
+				{#if empty}<SendLink code={invite.code} sent={() => { if (!checked) void look(); }} />{/if}
+				<button class={empty ? 'ghost' : 'cta'} data-haptic="press" disabled={sitting || looking || changing || cameraBusy || !audio} onclick={sit}>{sitting ? 'Taking your seat' : 'Take your seat'}</button>
+			</div>
+			<a class="first" href="/practice?for={mission.id}&seat={invite.code}">Warm up first</a>
 		</div>
 	</div>
 {:else if call.state === 'leaving' || call.state === 'over'}
@@ -237,7 +314,7 @@
 	<div class={["film", { ringing }]}>
 		{#if live?.started_at}
 			{#if them?.here}<span class="initial" data-arrival aria-hidden="true">{them.name[0]}</span>{/if}
-			<video class={['them', { off: !call.theirCam || !them?.here }]} {@attach call.theirs} {@attach showWhenPlaying} autoplay playsinline muted></video>
+			{#if !invite.matched}<video class={['them', { off: !call.theirCam || !them?.here }]} {@attach call.theirs} {@attach showWhenPlaying} autoplay playsinline muted></video>{/if}
 			<div class="shade"></div>
 			{#if !them?.here}<div class="mid card" role="status"><h2>{them?.name ?? 'Your friend'} dropped off</h2><p>We’ll hold the seat for a couple of minutes.</p></div>
 			{:else if call.state === 'reconnecting'}<div class="mid card" role="status"><h2>Reconnecting</h2></div>{/if}
@@ -252,8 +329,7 @@
 		{#if live?.started_at}
 		<div class={['hud', { entering: journey }]}>
 			<div class="name"><b>{them?.name ?? mission.title}</b>
-				<button class="goals" aria-expanded={list} onclick={() => (list = !list)}>{goals.length === mission.goals.length ? 'All three sorted' : mission.brief} <span>{goals.length} of {mission.goals.length}</span></button>
-				{#if list}<ul>{#each mission.goals as g (g.id)}<li><button aria-pressed={goals.includes(g.id)} onclick={() => call!.goal(g.id, !goals.includes(g.id))}><i>{#if goals.includes(g.id)}<Icon name="check" />{/if}</i>{g.label}</button></li>{/each}</ul>{/if}
+				<Goals {mission} {live} clear={!journey && !help && !asking && !!them?.here} bind:open={list} tick={(id, done) => call!.goal(id, done)} />
 			</div>
 			<div class="right">
 				{#if live?.started_at}<time>{clock(time)}</time>{/if}
@@ -263,22 +339,32 @@
 					<button class="chip on" onclick={() => agree(false)} title="Stop recording and delete it"><Icon name="rec" />Recording</button>
 				{:else if requested && declined}
 					<button class="chip" onclick={() => { list = false; declined = false; }} title="Review recording request">Recap off</button>
+				{:else if invite.matched && live.started_at && record}
+					<button class="chip" onclick={() => agree(false)} title="Take it back">Asked {them?.name}</button>
+				{:else if invite.matched && live.started_at && !requested}
+					<button class="chip" aria-expanded={offering} onclick={() => { list = false; offering = !offering; }}>Recap off</button>
 				{/if}
 			</div>
 		</div>
 		{/if}
-		<div class="selfcam">
+		{#if !invite.matched}<div class="selfcam">
 			<span>{call.cam ? store.me.name[0] : 'Camera off'}</span>
 			<video class={{ off: !call.cam }} {@attach call.mine} {@attach showWhenPlaying} muted autoplay playsinline></video>
-		</div>
+		</div>{/if}
 
 		<div class="low">
 			{#if call.needsTap}<button class="cta" onclick={call.hear}>Tap to hear {them?.name ?? 'the call'}</button>{/if}
-			{#if !list && requested && !declined && !help && !call.needsTap}
+			{#if !list && asking && !help && !call.needsTap}
 				<div class="ask" role="group" aria-label="Recording request">
-					<p>{them?.name} would like a recap. Record both voices? We delete the audio afterwards. <PrivacyLink text="Who handles it?" /></p>
+					<p>{them?.name} would like a recap. Record both voices? {invite.matched ? `${HANDLED} ` : ''}We delete the audio afterwards. <PrivacyLink text="Who handles it?" /></p>
 					<button class="ghost" onclick={() => agree(false)}>No thanks</button>
 					<button class="ghost" onclick={() => agree(true)}>Yes, record</button>
+				</div>
+			{:else if offering && !list && !help}
+				<div class="ask" role="group" aria-label="Recording">
+					<p>Record both voices for a recap? Only if {them?.name} says yes too. {HANDLED} We delete the audio afterwards. <PrivacyLink text="Who handles it?" /></p>
+					<button class="ghost" onclick={() => (offering = false)}>No thanks</button>
+					<button class="ghost" onclick={() => agree(true)}>Yes, ask</button>
 				</div>
 			{:else if help && !list}
 				<div class="hint" aria-live="polite"><p>{lines[level]!.kind}</p><b lang={lines[level]!.es ? 'es' : 'en'}>{lines[level]!.text}</b>{#if level === 2}<p class="en">{help.better_en}</p>{/if}
@@ -289,12 +375,17 @@
 			<p class="note" role="status">{slow || (call.weak ? 'Your connection is weak. If the picture drops, your voices come first.' : minutes <= 3 ? `This call ends in ${minutes > 1 ? `${minutes} minutes` : 'a minute'}. You can start another.` : live?.started_at && !call.theirMic ? `${them?.name} is muted` : '')}</p>
 			<div class="ctl">
 				<button aria-label="Mute" aria-pressed={!call.mic} disabled={changing} title={call.mic ? 'Mute' : 'Unmute'} onclick={() => switchDevice('mic')}><Icon name={call.mic ? 'mic' : 'micoff'} /></button>
-				<button aria-label="Turn camera off" aria-pressed={!call.cam} disabled={changing} title={call.cam ? 'Turn camera off' : 'Turn camera on'} onclick={() => switchDevice('camera')}><Icon name={call.cam ? 'cam' : 'camoff'} /></button>
+				{#if !invite.matched}<button aria-label="Turn camera off" aria-pressed={!call.cam} disabled={changing} title={call.cam ? 'Turn camera off' : 'Turn camera on'} onclick={() => switchDevice('camera')}><Icon name={call.cam ? 'cam' : 'camoff'} /></button>{/if}
 				{#if live?.started_at}
 				<button class="res" disabled={!live?.started_at || thinking} onclick={rescue}><Icon name="help" />{thinking ? 'Thinking' : 'Help me'}</button>
+				{#if invite.matched}
+				<button class="say" disabled={!them || reporting} title="End the call and never meet again" onclick={() => report('')}>Block</button>
+				<button class="say" disabled={!them || reporting} onclick={() => { why = reportError = ''; safety?.showModal(); }}>Report</button>
+				{:else}
 				<button aria-label="Report or block" disabled={!them} onclick={() => { why = reportError = ''; safety?.showModal(); }}><Icon name="more" /></button>
 				{/if}
-				<button class="end" aria-label="Leave call" title={live?.started_at ? 'Leave call' : 'Cancel invitation'} data-cue="off" onclick={() => call!.leave()}><Icon name="leave" /></button>
+				{/if}
+				<button class="end" aria-label="Leave call" title={live?.started_at || invite.matched ? 'Leave call' : 'Cancel invitation'} data-cue="off" onclick={leave}><Icon name="leave" /></button>
 			</div>
 		</div>
 	</div>
@@ -316,17 +407,25 @@
 	.mirror video, .selfcam video { transform: scaleX(-1); }
 	video.off { visibility: hidden; }
 	.set { display: grid; max-width: 570px; gap: 18px; padding: 24px 22px max(20px, env(safe-area-inset-bottom)); }
-	.set h1 { font-size: clamp(36px, 9vw, 54px); }
 	.exit { position: absolute; z-index: 8; top: max(14px,env(safe-area-inset-top)); right: max(18px,env(safe-area-inset-right)); background: #1a1612cf; box-shadow: inset 0 0 0 1px #fff2; }
 	.preflight { display: flex; gap: 10px; position: absolute; bottom: 20px; inset-inline: 0; justify-content: center; }
 	.preflight .circle { width: 50px; height: 50px; background: #1a1612cf; box-shadow: inset 0 0 0 1px #fff2; }
 	.preflight .circle[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
+	.preflight .ghost { background: #1a1612cf; box-shadow: inset 0 0 0 1px #fff2; }
 	.set .check { align-items: start; }
 	.set .check b { margin-bottom: 4px; }
 	.set .check input { margin-top: 1px; }
 	.set, .before { align-self: center; }
 	.set { width: 100%; margin: auto; }
-	.set > p:not(.oops) { color: var(--pale); }
+	.who { color: var(--lamp); font-weight: 600; }
+	.who:empty { display: none; }
+	.go { display: grid; gap: 10px; align-items: end; }
+	.both { grid-template-columns: 1fr 1fr; }
+	.both > :global(button) { min-height: 58px; padding-inline: 10px; }
+	.both:has(:global(label)) { grid-template-columns: 1fr; }
+	.both > :global(label) { width: 100%; }
+	.first { justify-self: center; display: inline-flex; align-items: center; min-height: 44px; margin-top: -8px; padding: 0 16px; font-weight: 545; font-size: 16px; color: var(--pale); }
+	@media (hover: hover) { .first:hover { color: var(--cream); } }
 
 	.film { position: relative; height: 100dvh; overflow: hidden; background: radial-gradient(ellipse at 50% 34%, #533424, #241d19 65%, #171311); }
 	.mid { position: absolute; z-index: 3; inset: 30% 18px auto; display: grid; gap: 12px; justify-items: center; text-align: center; }
@@ -336,22 +435,9 @@
 	.film .shade { background: linear-gradient(#0d0b09db, #110c09b8 calc(max(15px, env(safe-area-inset-top)) + 74px), transparent max(165px, 28%), transparent 50%, #100b09a6 96%); }
 	.hud { text-shadow: 0 1px 8px #160c06; position: absolute; z-index: 6; inset: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: max(14px, env(safe-area-inset-top)) 18px; }
 	.name > b { display: block; font-size: 19px; }
-	.goals { padding: 5px 0 8px; min-height: 44px; text-align: left; font-weight: 550; line-height: 1.3; color: #efe8de; }
-	.goals span { font-weight: 700; color: var(--lamp); white-space: nowrap; }
-	.goals span::after {
-		content: ''; display: inline-block; vertical-align: .18em; margin: 0 3px 0 8px; width: 7px; height: 7px;
-		border: solid currentColor; border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); transition: transform .24s var(--ease);
-	}
-	.goals[aria-expanded=true] span::after { transform: translateY(3px) rotate(225deg); }
-	.hud ul { display: grid; animation: rise .24s var(--ease); padding: 6px; border-radius: 20px; background: rgb(24 20 17 / .92); }
-	.hud li button { display: flex; text-align: left; gap: 12px; align-items: center; width: 100%; min-height: 48px; padding: 0 16px 0 10px; border-radius: 14px; font-weight: 650; }
-	.hud li button:hover { background: var(--rise); }
-	.hud li i { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: rgb(255 244 223 / .16); }
-	.hud li [aria-pressed='true'] i { background: var(--lamp); color: #2a1406; }
-	.hud li :global(svg) { width: 18px; height: 18px; }
 	.right { display: grid; justify-items: end; gap: 6px; }
 	time { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
-	.chip { display: flex; gap: 6px; align-items: center; min-height: 36px; padding: 0 12px 0 8px; border-radius: 12px; background: rgb(24 20 17 / .82); font-size: 15px; font-weight: 650; }
+	.chip { display: flex; gap: 6px; align-items: center; min-height: 36px; padding: 0 12px 0 8px; border-radius: 12px; background: rgb(24 20 17 / .82); font-size: 15px; font-weight: 650; white-space: nowrap; }
 	.chip :global(svg) { width: 20px; color: var(--coral); }
 	.selfcam { position: absolute; z-index: 4; right: 16px; top: 108px; width: 104px; aspect-ratio: 3/4; overflow: hidden; border-radius: 20px; background: #211c19; box-shadow: 0 12px 30px rgb(0 0 0 / .35); }
 	.selfcam span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 650; color: var(--pale); }
@@ -383,6 +469,7 @@
 	.ctl [aria-pressed='true'] { background: var(--cream) !important; color: var(--night); }
 	.ctl .res { display: flex; gap: 9px; justify-content: center; width: auto; padding: 0 18px; background: var(--lamp); color: #2a1406; font-weight: 700; white-space: nowrap; }
 	.ctl .res:hover:enabled { background: #ffe0b0; }
+	.ctl .say { width: auto; padding: 0 12px; font-size: 16px; font-weight: 650; }
 	.ctl .end { background: var(--stop); }
 	.ctl .end:hover { background: #b92c1c !important; }
 	.ask .ghost { min-height: 44px; font-size: 15px; padding-inline: 12px; }
@@ -408,7 +495,7 @@
 	dialog .quiet { background: none; }
 	:is(dialog, .hint) :focus-visible { outline-color: var(--night); }
 
-	@media (max-width: 899px) { .ctl { gap: 4px; padding: 7px; } .ctl button { width: 48px; } .ctl .res { padding: 0 13px; } .goals { max-width: 230px; } }
+	@media (max-width: 899px) { .ctl { gap: 4px; padding: 7px; } .ctl button { width: 48px; } .ctl .res { padding: 0 13px; } }
 	@media (min-width: 900px) {
 		.before { grid-template: 1fr / 1.5fr minmax(420px, 1fr); gap: 12px; height: 100dvh; padding: 24px; }
 		.mirror { border-radius: 34px; }
@@ -433,7 +520,9 @@
 		.low { padding-inline: 12px; }
 	}
 	@media (max-width: 350px) {
+		.both > :global(button) { gap: 6px; padding-inline: 6px; font-size: 15px; }
 		.ctl .res :global(svg) { display: none; }
+		.ctl .say { padding: 0 6px; font-size: 14px; }
 		.ctl button { height: 46px; }
 		.low { padding-inline: 8px; }
 	}
@@ -454,8 +543,7 @@
 	}
 	@media (max-height: 510px) and (min-width: 540px) {
 		.before { grid-template: 1fr / 1fr 1.3fr; }
-		.set { padding-top: 46px; }
-		.before h1 { font-size: 27px; }
+		.set { padding-top: 62px; }
 		.before .cta { min-height: 45px; }
 		.before .initial { width: 128px; font-size: 72px; }
 		.low { padding: 0 14px 10px; }

@@ -3,20 +3,17 @@
 	import Icon from '#lib/Icon.svelte';
 	import Night from '#lib/diner/Night.svelte';
 	import Landmark from '#lib/diner/Landmark.svelte';
-	import { audible } from '#lib/diner/audio.js';
-	import { warmDiner } from '#lib/diner/warm.js';
+	import { partner } from '#lib/partner.svelte.ts';
 	import { store } from '#lib/store.svelte.ts';
 	import { count } from '#lib/time.ts';
 
 	const now = Date.now();
+	onMount(() => void partner.check());
 	const due = $derived(store.moments.filter((m) => !m.closed_at && m.review.due_at <= now));
 	const last = $derived(store.recaps[0]);
 	const minutes = $derived(Math.round((store.me?.spoken_ms ?? 0) / 60_000));
 	const nights = $derived(store.me?.week.filter(Boolean).length ?? 0);
-	onMount(() => warmDiner($audible));
 </script>
-
-<svelte:head><title>Tong · Speak Spanish</title></svelte:head>
 
 <div class="home">
 	<Night />
@@ -26,9 +23,10 @@
 	</div>
 	<Landmark />
 	<div class="panel">
-		<div class="actions">
-			<a class="cta" href="/invite"><Icon name="cam" />Invite a friend</a>
-			<a class="ghost" href="/practice">
+		<div class={['actions', { pair: partner.open }]}>
+			{#if partner.open}<a class="cta" href="/partner" data-haptic="press"><Icon name="mic" />Find a partner</a>{/if}
+			<a class="cta" href="/invite" data-haptic="press"><Icon name="cam" />Invite a friend</a>
+			<a class="ghost" href="/practice" data-haptic="step">
 				<Icon name="practice" />
 				{#if due[0]}<span>Go back to that moment<small>{due[0].goal}</small></span>
 				{:else}Practice on your own{/if}
@@ -41,7 +39,7 @@
 	<section class="recent" aria-label="Your week">
 		{#if last}
 			<a class="row" href="/talks/{last.call_id}">
-				<span><b>Your talk with {last.partner}</b>{last.status === 'working' ? 'Your recap is on its way' : last.fixes.length ? `${count(last.fixes.length, 'moment')} worth another look` : last.mission}</span>
+				<span><b>Your talk with {last.partner}</b>{last.again?.both ? 'You both want to talk again' : last.status === 'working' ? 'Your recap is on its way' : last.fixes.length ? `${count(last.fixes.length, 'moment')} worth another look` : last.mission}</span>
 				<Icon name="arrow" />
 			</a>
 		{/if}
@@ -69,6 +67,7 @@
 	.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(100%, 550px); }
 	.actions a { min-height: 61px; font-size: 18px; }
 	.actions .ghost { background: #2a2723; }
+	.pair .ghost { grid-column: 1 / -1; }
 	.ghost small { display: block; font-size: 14px; color: var(--pale); font-weight: 475; max-width: 30ch; margin-top: 3px; }
 	.try { display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; min-height: 44px; font-weight: 545; font-size: 16px; color: var(--pale); }
 	.try :global(svg) { width: 17px; height: 17px; }
@@ -86,6 +85,8 @@
 		.hello p { font-size: clamp(16px, 4.35vw, 19px); max-width: 32ch; margin-top: 11px; }
 		.hello p span { display: block; }
 		.actions { width: min(100%, 408px); grid-template-columns: 1fr; gap: 10px; }
+		.actions.pair { grid-template-columns: 1fr 1fr; }
+		.pair .cta { padding-inline: 8px; gap: 8px; }
 		.panel { gap: 8px; }
 		.actions a { min-height: 55px; font-size: 17px; }
 		.panel { padding-inline: max(22px, 6vw); }
@@ -98,6 +99,7 @@
 		.actions { gap: 8px; }
 		.panel { gap: 1px; }
 	}
+	@media (max-width: 350px) { .pair .cta { font-size: 15px; gap: 5px; } .pair .cta :global(svg) { width: 18px; } }
 	@media (max-height: 500px) and (min-width: 540px) {
 		.home { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; min-height: max(312px, 100svh); height: auto; align-content: center; padding: calc(var(--bar) + 8px) var(--gutter) calc(var(--tabs) + 2px); }
 		.hello, .panel { grid-column: 2; padding: 0; }

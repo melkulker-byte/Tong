@@ -49,6 +49,7 @@ before(async () => {
        if (this instanceof GainNode && args[0] === this.context.destination && !window.effects) {
          window.effects = this.gain;
          window.fxContext = this.context;
+         window.fxOutput = this;
          // Keep the node active between one-shots. An idle graph can
          // otherwise report a stale AudioParam.value until the next tap.
          const silence = this.context.createConstantSource();
@@ -74,6 +75,91 @@ before(async () => {
  phone = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 });
 after(async () => { await browser?.close(); app?.stop(); });
+
+test('Home, Practice and Talks stay interactive through quick tab reversals', async () => {
+ for (const device of [desk, phone]) {
+   const p = await device.context().newPage();
+   try {
+     await p.goto('/');
+     const nav = p.getByRole('navigation', { name: 'Main' });
+     await expect(nav).toBeVisible();
+     // Normal locator clicks retry when an overlay swallows input. Check
+     // the actual hit targets on every frame, including the end of the fade.
+     await nav.evaluate(bar => {
+       const links = Array.from(bar.querySelectorAll('a'));
+       const start = bar.getBoundingClientRect();
+       window.glitches = new Set();
+       function inspect() {
+         const box = bar.getBoundingClientRect();
+         if (box.top !== start.top || box.left !== start.left || box.width !== start.width) {
+           window.glitches.add('tab bar shifted');
+         }
+         for (const a of links) {
+           const r = a.getBoundingClientRect();
+           if (!a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) {
+             window.glitches.add('blocked ' + a.textContent);
+           }
+         }
+         const panels = Array.from(document.querySelectorAll('main > div'));
+         if (panels.length && panels.every(el => Number(getComputedStyle(el).opacity) < .1)) {
+           window.glitches.add('blank frame');
+         }
+         requestAnimationFrame(inspect);
+       }
+       inspect();
+     });
+     for (const name of ['Practice', 'Talks', 'Practice', 'Home', 'Talks']) {
+       const tab = nav.getByRole('link', { name, exact: true });
+       if (device === phone) await tab.tap();
+       else await tab.click();
+       await expect(tab).toHaveAttribute('aria-current', 'page');
+       await expect(p).toHaveTitle(name === 'Home' ? 'Tong · Speak Spanish' : name + ' · Tong');
+     }
+     await expect(p.getByRole('heading', { name: 'No talks yet' })).toBeVisible();
+     await p.waitForTimeout(400);
+     assert.deepEqual(await p.evaluate(() => [...window.glitches]), []);
+     await p.emulateMedia({ reducedMotion: 'reduce' });
+     await nav.getByRole('link', { name: 'Practice' }).press('Enter');
+     await expect(p.getByLabel('Your reply in Spanish')).toBeInViewport();
+     assert.equal(await p.locator('main [inert]').count(), 0);
+   } finally { await p.close(); }
+ }
+});
+
+test('touch feedback follows real actions, even with audio off, and remembers the opt-out', async () => {
+ const p = await browser.newPage({ baseURL: app.origin, isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+ try {
+   await p.addInitScript(() => {
+     localStorage.setItem('tong.sound', 'off');
+     window.pulses = [];
+     Object.defineProperty(navigator, 'vibrate', { value(pattern) { window.pulses.push(pattern); return true; } });
+   });
+   const pulses = () => p.evaluate(() => window.pulses);
+   await p.goto('/');
+   const nav = p.getByRole('navigation', { name: 'Main' });
+   await link(nav, 'Home').tap();
+   await link(nav, 'Practice').tap();
+   const input = p.getByLabel('Your reply in Spanish');
+   await input.fill('prefiero sentarme afuera');
+   assert.deepEqual(await pulses(), [8]);
+   await button(p, 'Send reply').tap();
+   await expect(p.getByText('That works.')).toBeVisible();
+   assert.deepEqual(await pulses(), [8, [9, 42, 14]]);
+   await link(p, 'You').tap();
+   const toggle = p.getByRole('switch', { name: 'Haptic feedback' });
+   await toggle.tap();
+   await p.reload();
+   await expect(toggle).toHaveAttribute('aria-checked', 'false');
+   await link(p, 'Talks').tap();
+   await expect(p.getByText('No talks yet')).toBeVisible();
+   assert.deepEqual(await pulses(), []);
+   await p.goto('/demo');
+   await button(p, 'Preferences').tap();
+   await expect(toggle).toHaveAttribute('aria-checked', 'false');
+   await toggle.tap();
+   assert.deepEqual(await pulses(), [8]);
+ } finally { await p.close(); }
+});
 
 test('practice works before signing up, and without signal', async () => {
  const p = phone;
@@ -137,12 +223,50 @@ test('demo can be paused and cancelled, respects sound, and does not touch real 
  assert.equal(await phone.evaluate(() => localStorage.getItem('tong-1')), saved);
 });
 
+test('a direct flight starts audio on one gesture, recovers from suspension and respects mute', async () => {
+ const p = await desk.context().newPage();
+ try {
+   await p.goto('/demo?match');
+   const enable = button(p, 'Enable sound');
+   const toggle = button(p, 'Toggle sound');
+   await expect(enable).toHaveAttribute('aria-pressed', 'false');
+   await enable.click();
+   await p.waitForFunction(() => window.fxContext?.state === 'running');
+   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+   // Measure actual samples after the confirmation click ends. A moving
+   // sound icon and a running context alone don't prove the flight is audible.
+   await p.evaluate(() => {
+     window.meter = window.fxContext.createAnalyser();
+     window.fxOutput.connect(window.meter);
+   });
+   await p.waitForFunction(() => {
+     if (window.fxContext.currentTime < .5) return false;
+     const pcm = new Float32Array(window.meter.fftSize);
+     window.meter.getFloatTimeDomainData(pcm);
+     return pcm.some(sample => Math.abs(sample) > .001);
+   });
+   await p.evaluate(() => window.fxContext.suspend());
+   await expect(enable).toBeVisible();
+   await p.locator('.cinema').click({ position: { x: 100, y: 160 } });
+   await p.waitForFunction(() => window.fxContext.state === 'running');
+   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+   await toggle.click();
+   await p.goto('/demo?match');
+   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+   await p.locator('.cinema').click({ position: { x: 100, y: 160 } });
+   assert.equal(await p.evaluate(() => !!window.fxContext), false);
+   await toggle.click();
+   await p.waitForFunction(() => window.fxContext?.state === 'running');
+ } finally { await p.close(); }
+});
+
 test('a phone and a desktop meet, get help, and get a recap that feeds practice', async () => {
  // The host invites from the desktop.
  await desk.goto('/'); await link(desk, 'Invite a friend').click();
  await button(desk, 'Continue').click(); await expect(desk.getByRole('alert')).toBeVisible();
  await desk.getByLabel('Your name').fill('Theo'); await desk.getByLabel('I’m 18 or older').check(); await shot(desk, '07-name'); await button(desk, 'Continue').click();
- await shot(desk, '08-missions'); await button(desk, /Friday dinner/).click();
+ await expect(desk.getByRole('heading', { name: 'Friday dinner' })).toBeVisible();
+ await expect(button(desk, 'Send the link')).toBeVisible(); await shot(desk, '08-booth');
  await desk.getByLabel(/Record our voices/).check(); await expect(button(desk, 'Take your seat')).toBeEnabled(); await shot(desk, '09-before');
  await button(desk, 'Take your seat').click(); await expect(desk.getByText('Save them a seat')).toBeVisible(); await desk.waitForTimeout(600); await shot(desk, '10-waiting');
  const url = desk.url();

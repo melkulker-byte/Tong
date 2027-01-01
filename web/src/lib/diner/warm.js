@@ -1,17 +1,34 @@
-// Let the browser finish layout before compiling the two small shaders.
+// Split the preparation into idle turns. Touches and layout can run
+// between the sound, set, opening frame and shader compilation.
 export function warmDiner(withSound = true) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {}
-  let idle, timer, stopped = false
-  function warm() {
-    import('./flight.js').then(({ prepareHalo, prepareLens, prepareEffects }) => {
-      if (stopped) return
-      if (withSound) prepareEffects()
-      prepareHalo()
-      prepareLens()
-    }).catch(() => { /* The static set remains usable without WebGL. */ })
+  let idle,
+    timer,
+    stopped = false
+  function schedule(fn, delay = 24) {
+    if (window.requestIdleCallback) idle = requestIdleCallback(fn, { timeout: 1600 })
+    else timer = setTimeout(fn, delay)
   }
-  if (window.requestIdleCallback) idle = requestIdleCallback(warm, { timeout: 1600 })
-  else timer = setTimeout(warm, 340)
+  schedule(() => {
+    import('./flight.js')
+      .then(({ prepareHalo, prepareLens, prepareEffects, prepareSet, prepareOpening }) => {
+        const jobs = [prepareHalo, prepareOpening, prepareSet, prepareLens]
+        if (withSound) jobs.unshift(prepareEffects)
+        function next() {
+          if (stopped) return
+          try {
+            jobs.shift()()
+          } catch {
+            /* Each resource can be built on demand. */
+          }
+          if (jobs.length) schedule(next)
+        }
+        next()
+      })
+      .catch(() => {
+        /* The static set remains usable without WebGL. */
+      })
+  }, 340)
   return () => {
     stopped = true
     if (idle !== undefined) cancelIdleCallback(idle)

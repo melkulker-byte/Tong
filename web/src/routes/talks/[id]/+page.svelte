@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import Again from '#lib/Again.svelte';
 	import Icon from '#lib/Icon.svelte';
 	import Listen from '#lib/Listen.svelte';
 	import Person from '#lib/Person.svelte';
@@ -63,6 +64,11 @@
 	{/if}
 {/snippet}
 
+{#snippet more()}
+	{#if r?.again}<Again call={r.call_id} partner={r.partner} bind:again={r.again} />
+	{:else if r}<a class="ghost" href="/invite">Talk to {r.partner} again</a>{/if}
+{/snippet}
+
 {#if r && fix}
 	<div class="recap">
 		<h1>{title}</h1>
@@ -88,7 +94,7 @@
 				{@render notes()}
 				{#if r.turns.length}<details><summary>What you both said</summary>{#each r.turns as t (t.start + String(t.mine))}<p class={{ mine: t.mine }}><b>{t.mine ? 'You' : r.partner}</b> <span lang="es">{t.text}</span></p>{/each}</details>{/if}
 			</div>
-			<div class="acts"><a class="cta" href="/practice?m={fix.moment_id}">Practice this moment</a><a class="ghost" href="/invite">Talk to {r.partner} again</a></div>
+			<div class="acts">{#if r.again}{@render more()}{/if}<a class="cta" href="/practice?m={fix.moment_id}">Practice this moment</a>{#if !r.again}{@render more()}{/if}</div>
 		</div>
 	</div>
 {:else}
@@ -99,7 +105,7 @@
 			{@render notes()}
 			{#if r.status === 'ready'}<p>We listened back and didn’t hear a mistake we’re sure about.</p>{/if}
 			{#if r.turns.length}<details open><summary>What you both said</summary>{#each r.turns as t (t.start + String(t.mine))}<p class={{ mine: t.mine }}><b>{t.mine ? 'You' : r.partner}</b> <span lang="es">{t.text}</span></p>{/each}</details>{/if}
-			<a class="cta" href="/practice">Practice</a><a class="ghost" href="/invite">Talk to {r.partner} again</a>
+			<a class="cta" href="/practice">Practice</a>{@render more()}
 		{:else if oops}<p class="oops" role="alert">{oops}</p><a class="cta" href="/talks">See your talks</a>
 		{:else}<p>Loading</p>{/if}
 	</div>

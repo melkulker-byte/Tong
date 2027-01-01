@@ -1,8 +1,8 @@
-use crate::{App, auth::Player, error::{Error, Result}, now};
+use crate::{App, auth::Player, error::{Error, Result}, matching, now};
 use axum::{Json, extract::{Path, State}};
 use sqlx::{PgConnection, types::Json as Db};
 use std::collections::HashMap;
-use tong_core::{api::{Me, SyncRequest, SyncResponse}, content, moment::{Moment, Outcome}, recap::Recap, streak};
+use tong_core::{api::{Me, SyncRequest, SyncResponse}, content, moment::{Moment, Outcome}, recap::Recap, streak, text};
 use uuid::Uuid;
 
 /// Counts an event once, however often it's sent.
@@ -43,7 +43,11 @@ pub async fn sync(State(app): State<App>, me: Player, Json(mut b): Json<SyncRequ
 
     for x in b.missed.iter().take(500) {
         let Some(s) = content::situation(&x.situation_id) else { continue };
-        let known = moments.values().find(|m| m.situation_id.as_deref() == Some(&x.situation_id)).map(|m| m.id);
+        // The same phrase saved from a call or another exercise is the same moment.
+        let better = text::words(&s.exercise.better);
+        let known = moments.values().find(|m| m.situation_id.as_deref() == Some(&x.situation_id))
+            .or_else(|| moments.values().filter(|m| text::words(&m.exercise.better) == better).max_by_key(|m| m.created_at))
+            .map(|m| m.id);
         if let Some(id) = known {
             same.insert(x.id, id);
         }
@@ -102,10 +106,12 @@ pub async fn sync(State(app): State<App>, me: Player, Json(mut b): Json<SyncRequ
 
 pub async fn recaps(State(app): State<App>, me: Player) -> Result<Json<Vec<Recap>>> {
     let rows: Vec<Db<Recap>> = sqlx::query_scalar("SELECT body FROM recaps WHERE player_id = $1 ORDER BY created_at DESC LIMIT 20").bind(me.id).fetch_all(&app.db).await?;
-    Ok(Json(rows.into_iter().map(|r| r.0).collect()))
+    let mut again = matching::again(&app, me.id, &rows.iter().map(|r| r.call_id).collect::<Vec<_>>()).await?;
+    Ok(Json(rows.into_iter().map(|Db(r)| Recap { again: again.remove(&r.call_id), ..r }).collect()))
 }
 
 pub async fn recap(State(app): State<App>, me: Player, Path(call): Path<Uuid>) -> Result<Json<Recap>> {
     let row: Option<Db<Recap>> = sqlx::query_scalar("SELECT body FROM recaps WHERE player_id = $1 AND call_id = $2").bind(me.id).bind(call).fetch_optional(&app.db).await?;
-    Ok(Json(row.ok_or(Error::NotFound)?.0))
+    let again = matching::again(&app, me.id, &[call]).await?.remove(&call);
+    Ok(Json(Recap { again, ..row.ok_or(Error::NotFound)?.0 }))
 }

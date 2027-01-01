@@ -16,6 +16,8 @@
   letter-spacing: -.012em;
   background-color: var(--night);
 }
+.world.waiting { height: 100svh; }
+.world.waiting > :is(header, main) { visibility: hidden; }
 .world.home {
   display: grid;
   grid-template-rows: var(--head) minmax(0,1fr) auto;

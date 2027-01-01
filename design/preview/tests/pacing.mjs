@@ -6,11 +6,16 @@ import { resolve } from 'node:path'
 const engine = process.env.WEBKIT ? 'WebKit' : 'Chrome'
 const url = process.env.PREVIEW_URL || pathToFileURL(resolve('dist/index.html')).href
 const throttle = Number(process.env.CPU_SLOWDOWN || 1)
+const software = process.env.SOFTWARE === '1'
 if (throttle > 1) assert.equal(engine, 'Chrome', 'CPU throttling uses Chrome DevTools')
+if (software) assert.equal(engine, 'Chrome', 'Disabling GPU acceleration requires Chrome')
 const browser =
   engine === 'WebKit'
     ? await webkit.launch()
-    : await chromium.launch({ channel: 'chrome', args: ['--disable-audio-output'] })
+    : await chromium.launch({
+        channel: 'chrome',
+        args: ['--disable-audio-output', ...(software ? ['--disable-gpu'] : [])],
+      })
 
 function report(name, frames) {
   const spans = frames
@@ -77,8 +82,29 @@ async function measure(width, height, dpr) {
   assert.deepEqual(errors, [])
   assert.ok(result.chase.length > 1, 'Expected an animated match')
   const { frames, chase, sizes } = result
-  console.log(engine, width + '×' + height, '@' + dpr, 'CPU ×' + throttle, 'canvas', sizes)
-  console.table([report('Whole queue', frames), report('Match through reveal', chase)])
+  console.log(
+    engine,
+    width + '×' + height,
+    '@' + dpr,
+    'CPU ×' + throttle,
+    software ? 'software' : 'default',
+    sizes,
+  )
+  // The expensive doorway and turn can disappear in a whole-film average.
+  // Report both alongside the unmodified start-to-finish sample.
+  const interval = (from, until) => frames.filter((t) => t >= from && t < until)
+  const parts = [
+    ['Whole queue', frames],
+    ['Approach', interval(frames[0], frames[0] + 2850)],
+    ['Doorway', interval(frames[0] + 2850, frames[0] + 5000)],
+    ['Aisle', interval(frames[0] + 5000, chase[0])],
+    ['Match through reveal', chase],
+    ['Turn to the booth', interval(chase[0] + 1050, chase[0] + 2620)],
+    ['Glass and portrait', interval(chase[0] + 2620, Infinity)],
+  ]
+  console.table(
+    parts.filter(([, values]) => values.length > 1).map(([name, values]) => report(name, values)),
+  )
   await page.close()
 }
 try {
