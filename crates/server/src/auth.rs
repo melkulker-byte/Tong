@@ -1,7 +1,7 @@
 //! Guest sign-in: a name and an 18+ confirmation, remembered by a private cookie.
 //! Real accounts and age checks come before strangers can be matched.
 
-use crate::{App, error::{Error, Result, bad, too_many}, limits, matching, now};
+use crate::{App, calls, error::{Error, Result, bad, too_many}, limits, matching, now};
 use axum::{Json, extract::{ConnectInfo, FromRequestParts, Request, State}, http::{HeaderMap, Method, StatusCode, header, request::Parts}, middleware::Next, response::{IntoResponse, Response}};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use sha2::{Digest, Sha256};
@@ -76,9 +76,9 @@ pub async fn sign_up(State(app): State<App>, ConnectInfo(peer): ConnectInfo<std:
 /// Removes the player, and their words from the other person's recaps.
 pub async fn delete_me(State(app): State<App>, me: Player) -> Result<impl IntoResponse> {
     let mut tx = app.db.begin().await?;
-    let calls: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM calls WHERE host = $1 OR guest = $1").bind(me.id).fetch_all(&mut *tx).await?;
+    let talks: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM calls WHERE host = $1 OR guest = $1").bind(me.id).fetch_all(&mut *tx).await?;
     let recaps: Vec<(Uuid, Uuid, Db<Recap>)> = sqlx::query_as("SELECT call_id, player_id, body FROM recaps WHERE call_id = ANY($1) AND player_id <> $2 FOR UPDATE")
-        .bind(&calls).bind(me.id).fetch_all(&mut *tx).await?;
+        .bind(&talks).bind(me.id).fetch_all(&mut *tx).await?;
     for (call, player, Db(mut r)) in recaps {
         r.partner = "Someone".into();
         r.turns.retain(|t| t.mine);
@@ -86,18 +86,25 @@ pub async fn delete_me(State(app): State<App>, me: Player) -> Result<impl IntoRe
         sqlx::query("UPDATE recaps SET body = $3 WHERE call_id = $1 AND player_id = $2").bind(call).bind(player).bind(Db(r)).execute(&mut *tx).await?;
     }
     let moments: Vec<(Uuid, Db<Moment>)> = sqlx::query_as("SELECT id, body FROM moments WHERE call_id = ANY($1) AND player_id <> $2 FOR UPDATE")
-        .bind(&calls).bind(me.id).fetch_all(&mut *tx).await?;
+        .bind(&talks).bind(me.id).fetch_all(&mut *tx).await?;
     for (id, Db(mut m)) in moments {
         m.partner = None;
         m.exercise.cue.clear();
         m.exercise.cue_en.clear();
         sqlx::query("UPDATE moments SET body = $2 WHERE id = $1").bind(id).bind(Db(m)).execute(&mut *tx).await?;
     }
+    // Nobody can save a new seat once this is held. A seat without the person it was for would be open to anyone.
+    sqlx::query("SELECT 1 FROM players WHERE id = $1 FOR UPDATE").bind(me.id).execute(&mut *tx).await?;
+    let seats: Vec<Uuid> = sqlx::query_scalar("UPDATE calls SET ended_at = $2 WHERE saved_for IS NOT NULL AND $1 IN (host, saved_for) AND started_at IS NULL AND ended_at IS NULL RETURNING id").bind(me.id).bind(now()).fetch_all(&mut *tx).await?;
     sqlx::query("DELETE FROM players WHERE id = $1").bind(me.id).execute(&mut *tx).await?;
     tx.commit().await?;
     matching::leave(&app, me.id).await;
-    for call in calls {
-        tokio::fs::remove_file(crate::calls::audio_path(&app, call, me.id)).await.ok();
+    for seat in seats {
+        tokio::spawn(calls::close_room(app.clone(), seat));
+        app.hub.changed(seat);
+    }
+    for call in talks {
+        tokio::fs::remove_file(calls::audio_path(&app, call, me.id)).await.ok();
     }
     Ok(([(header::SET_COOKIE, format!("{COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"))], StatusCode::NO_CONTENT))
 }

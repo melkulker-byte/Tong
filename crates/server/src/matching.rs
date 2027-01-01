@@ -215,7 +215,7 @@ async fn step(app: &App, s: &mut People) -> Result<()> {
 
 /// `None` if one of them has blocked the other in the meantime.
 async fn booth(app: &App, o: &Offer) -> Result<Option<String>> {
-    calls::room_today(app).await?;
+    calls::room_today(app, &app.db).await?;
     let (code, [a, b]) = (calls::new_code(), &o.people);
     let made = sqlx::query("INSERT INTO calls (id, code, mission_id, host, guest, matched, created_at) SELECT $1, $2, $3, $4, $5, true, $6 WHERE NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker = $4 AND blocked = $5) OR (blocker = $5 AND blocked = $4))")
         .bind(Uuid::new_v4()).bind(&code).bind(&o.mission_id).bind(a.id).bind(b.id).bind(now()).execute(&app.db).await?;
@@ -285,7 +285,7 @@ pub async fn connect(State(app): State<App>, headers: HeaderMap, me: Player, ws:
 }
 
 async fn enter(app: &App, me: &Player, tab: Uuid, tell: UnboundedSender<Line>) {
-    if let Err(Error::Refused(_, why)) = calls::room_today(app).await {
+    if let Err(Error::Refused(_, why)) = calls::room_today(app, &app.db).await {
         tell.send(Line::Out { why: why.into() }).ok();
         return;
     }

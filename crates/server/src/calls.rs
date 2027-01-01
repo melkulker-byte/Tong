@@ -1,9 +1,9 @@
-use crate::{App, auth::Player, error::{Error, Result, bad, too_many}, learn, limits, matching, now};
+use crate::{App, auth::Player, error::{Error, Result, bad, too_many}, learn, limits, matching, now, seats};
 use axum::{Json, body::Bytes, extract::{Path, Query, State}, http::{HeaderMap, StatusCode}};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use hmac::{Hmac, KeyInit, Mac};
 use serde_json::json;
-use sqlx::types::Json as Db;
+use sqlx::{PgExecutor, types::Json as Db};
 use std::{io::SeekFrom, path::PathBuf, time::Duration};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tong_core::{api::{Help, Invite, Seat}, content::{self, Exercise, Goal, Mission}, moment::{Moment, Outcome, Source}, text};
@@ -17,6 +17,7 @@ const CALLS_EACH: i64 = 20;
 const LIVE_HELPS: usize = 30;
 const NO_MISSION: Error = Error::Refused(StatusCode::UNPROCESSABLE_ENTITY, "Pick one of the missions.");
 const ENDED: Error = Error::Refused(StatusCode::GONE, "This call has ended.");
+const TAKEN: Error = Error::Refused(StatusCode::CONFLICT, "This seat is taken.");
 
 #[derive(Clone, sqlx::FromRow)]
 pub struct Call {
@@ -34,6 +35,11 @@ pub struct Call {
     pub ended_at: Option<i64>,
     /// Tong put these two together. Nobody else can take a seat, and there's no camera.
     pub matched: bool,
+    /// "Talk to them again?", after a matched call.
+    pub host_again: Option<bool>,
+    pub guest_again: Option<bool>,
+    /// The only person who can take the other seat. They become the guest once they sit down.
+    pub saved_for: Option<Uuid>,
 }
 
 impl Call {
@@ -43,8 +49,18 @@ impl Call {
     fn seats(&self, me: Uuid) -> bool {
         self.host == Some(me) || self.guest == Some(me)
     }
+    /// Also someone whose seat is saved, before they sit down.
+    fn expects(&self, me: Uuid) -> bool {
+        self.seats(me) || self.saved_for == Some(me)
+    }
     pub fn other(&self, me: Uuid) -> Option<Uuid> {
-        if self.host == Some(me) { self.guest } else { self.host }
+        if self.host == Some(me) { self.guest.or(self.saved_for) } else { self.host }
+    }
+    /// In the order of their ids, like every lock on two players.
+    pub fn people(&self) -> Vec<Uuid> {
+        let mut ids: Vec<Uuid> = [self.host, self.guest].into_iter().flatten().collect();
+        ids.sort_unstable();
+        ids
     }
     /// The surprise, but only while every goal is ticked.
     pub fn twist(&self) -> Option<&'static Goal> {
@@ -64,6 +80,22 @@ pub async fn mine(app: &App, code: &str, me: Uuid) -> Result<Call> {
     let c = by_code(app, code).await?;
     if c.seats(me) { Ok(c) } else { Err(Error::NotFound) }
 }
+/// The same, or one where a seat is saved for them: they can turn it down without sitting there.
+async fn expecting(app: &App, code: &str, me: Uuid) -> Result<Call> {
+    let c = by_code(app, code).await?;
+    if c.expects(me) { Ok(c) } else { Err(Error::NotFound) }
+}
+/// Turns away people a booth isn't for. Anyone may look at an ordinary invite.
+fn greet(c: &Call, me: Option<Uuid>) -> Result<()> {
+    if me.is_some_and(|id| c.expects(id)) {
+        return Ok(());
+    }
+    if c.saved_for.is_some() { Err(TAKEN) } else if c.matched { Err(Error::NotFound) } else { Ok(()) }
+}
+
+pub async fn blocked(db: impl PgExecutor<'_>, a: Uuid, b: Option<Uuid>) -> Result<bool> {
+    Ok(sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM blocks WHERE (blocker = $1 AND blocked = $2) OR (blocker = $2 AND blocked = $1))").bind(a).bind(b).fetch_one(db).await?)
+}
 
 pub fn audio_dir(app: &App, call: Uuid) -> PathBuf {
     app.cfg.audio_dir.join(call.to_string())
@@ -75,12 +107,12 @@ pub fn audio_path(app: &App, call: Uuid, player: Uuid) -> PathBuf {
 #[derive(serde::Deserialize)]
 pub struct Create {
     /// Left out by Invite, which picks one. A page from before that sends its own.
-    mission_id: Option<String>,
+    pub mission_id: Option<String>,
 }
 
 /// A booth this player already has a link to: first one where a friend is sitting, then one whose link nobody has used.
 async fn unused(app: &App, me: Uuid) -> Result<Option<Call>> {
-    let calls: Vec<Call> = sqlx::query_as("SELECT * FROM calls WHERE host = $1 AND NOT matched AND started_at IS NULL AND ended_at IS NULL AND created_at > $2 ORDER BY created_at DESC")
+    let calls: Vec<Call> = sqlx::query_as("SELECT * FROM calls WHERE host = $1 AND NOT matched AND saved_for IS NULL AND started_at IS NULL AND ended_at IS NULL AND created_at > $2 ORDER BY created_at DESC")
         .bind(me).bind(now() - limits::DAY).fetch_all(&app.db).await?;
     let waiting = calls.iter().find(|c| c.guest.is_some_and(|g| app.hub.here(c.id, g)));
     let Some(c) = waiting.or_else(|| calls.iter().find(|c| c.guest.is_none())) else { return Ok(None) };
@@ -95,9 +127,27 @@ pub async fn least_recent(app: &App, players: &[Uuid]) -> Result<&'static Missio
     Ok(content::next_mission(&done.into_iter().collect()))
 }
 
+/// The one they picked, or the one they did least recently.
+pub async fn chosen(app: &App, id: Option<&str>, players: &[Uuid]) -> Result<&'static Mission> {
+    match id {
+        Some(id) => content::mission(id).ok_or(NO_MISSION),
+        None => least_recent(app, players).await,
+    }
+}
+
+/// Refuses once this person has invited enough people today. A saved seat is an invite too, whoever it's for.
+pub async fn room_each(db: impl PgExecutor<'_>, me: Uuid) -> Result<()> {
+    let mine: i64 = sqlx::query_scalar("SELECT count(*) FROM calls WHERE host = $1 AND (NOT matched OR saved_for IS NOT NULL) AND created_at > $2").bind(me).bind(now() - limits::DAY).fetch_one(db).await?;
+    if mine >= CALLS_EACH {
+        return Err(too_many("That’s a lot of invites for one day. Try again tomorrow."));
+    }
+    Ok(())
+}
+
 /// Refuses once today's calls are used up, by friends and matches together.
-pub async fn room_today(app: &App) -> Result<()> {
-    let all: i64 = sqlx::query_scalar("SELECT count(*) FROM calls WHERE created_at > $1").bind(now() - limits::DAY).fetch_one(&app.db).await?;
+/// A seat saved last week that's used today counts today too, since talking is what costs money.
+pub async fn room_today(app: &App, db: impl PgExecutor<'_>) -> Result<()> {
+    let all: i64 = sqlx::query_scalar("SELECT count(*) FROM calls WHERE created_at > $1 OR started_at > $1").bind(now() - limits::DAY).fetch_one(db).await?;
     if all >= app.cfg.calls_per_day {
         tracing::warn!("today's calls are used up");
         return Err(too_many("Every booth is taken today. Practice on your own, and try again tomorrow."));
@@ -112,36 +162,32 @@ pub fn new_code() -> String {
 }
 
 pub async fn create(State(app): State<App>, me: Player, Json(b): Json<Create>) -> Result<Json<Invite>> {
-    let m = match &b.mission_id {
-        Some(id) => content::mission(id).ok_or(NO_MISSION)?,
-        None => match unused(&app, me.id).await? {
-            Some(c) => return Ok(Json(describe(&app, c, Some(me.id)).await?)),
-            None => least_recent(&app, &[me.id]).await?,
-        },
-    };
-    let mine: i64 = sqlx::query_scalar("SELECT count(*) FROM calls WHERE host = $1 AND NOT matched AND created_at > $2").bind(me.id).bind(now() - limits::DAY).fetch_one(&app.db).await?;
-    if mine >= CALLS_EACH {
-        return Err(too_many("That’s a lot of invites for one day. Try again tomorrow."));
+    if b.mission_id.is_none() && let Some(c) = unused(&app, me.id).await? {
+        return Ok(Json(describe(&app, c, Some(me.id)).await?));
     }
-    room_today(&app).await?;
+    let m = chosen(&app, b.mission_id.as_deref(), &[me.id]).await?;
+    room_each(&app.db, me.id).await?;
+    room_today(&app, &app.db).await?;
     let code = new_code();
     sqlx::query("INSERT INTO calls (id, code, mission_id, host, created_at) VALUES ($1, $2, $3, $4, $5)")
         .bind(Uuid::new_v4()).bind(&code).bind(&m.id).bind(me.id).bind(now()).execute(&app.db).await?;
-    Ok(Json(Invite { code, mission_id: m.id.clone(), host: me.name, mine: true, open: true, guest: None, here: false, matched: false }))
+    Ok(Json(Invite { code, mission_id: m.id.clone(), host: me.name, mine: true, open: true, guest: None, here: false, matched: false, saved_for: None }))
 }
 
-async fn describe(app: &App, c: Call, me: Option<Uuid>) -> Result<Invite> {
-    // Neither of two matched people invited the other, so each sees the other as the host.
-    let mine = c.host == me && !c.matched;
-    let inviter = if c.host == me && c.matched { c.guest } else { c.host };
+pub async fn describe(app: &App, c: Call, me: Option<Uuid>) -> Result<Invite> {
+    // Neither of two people Tong just matched invited the other, so each sees the other as the host.
+    let paired = c.matched && c.saved_for.is_none();
+    let mine = c.host == me && !paired;
+    let inviter = if c.host == me && paired { c.guest } else { c.host };
     let name = async |id: Option<Uuid>| sqlx::query_scalar::<_, String>("SELECT name FROM players WHERE id = $1").bind(id).fetch_optional(&app.db).await;
     let host = name(inviter).await?.ok_or(Error::NotFound)?;
-    let seated = me.is_some_and(|id| c.seats(id));
+    let seated = me.is_some_and(|id| c.expects(id));
     Ok(Invite {
         host, mine,
         matched: c.matched,
         open: c.ended_at.is_none() && (seated || c.guest.is_none()),
         guest: if mine { name(c.guest).await? } else { None },
+        saved_for: name(c.saved_for).await?,
         here: (if mine { c.guest } else { inviter }).is_some_and(|other| app.hub.here(c.id, other)),
         code: c.code, mission_id: c.mission_id,
     })
@@ -149,9 +195,7 @@ async fn describe(app: &App, c: Call, me: Option<Uuid>) -> Result<Invite> {
 
 pub async fn invite(State(app): State<App>, me: Option<OptionalPlayer>, Path(code): Path<String>) -> Result<Json<Invite>> {
     let (c, me) = (by_code(&app, &code).await?, me.map(|p| p.0.id));
-    if c.matched && !me.is_some_and(|id| c.seats(id)) {
-        return Err(Error::NotFound);
-    }
+    greet(&c, me)?;
     Ok(Json(describe(&app, c, me).await?))
 }
 
@@ -171,7 +215,7 @@ pub async fn change(State(app): State<App>, me: Player, Path(code): Path<String>
         return Err(ENDED);
     }
     // Checked and changed in one step, so it can't change under someone who is just sitting down.
-    let changed: Option<Call> = sqlx::query_as("UPDATE calls SET mission_id = $2, goals = '[]' WHERE id = $1 AND NOT matched AND guest IS NULL AND started_at IS NULL AND ended_at IS NULL RETURNING *")
+    let changed: Option<Call> = sqlx::query_as("UPDATE calls SET mission_id = $2, goals = '[]' WHERE id = $1 AND (NOT matched OR saved_for IS NOT NULL) AND guest IS NULL AND started_at IS NULL AND ended_at IS NULL RETURNING *")
         .bind(c.id).bind(&m.id).fetch_optional(&app.db).await?;
     let c = changed.ok_or(Error::Refused(StatusCode::CONFLICT, "Your friend has taken their seat, so the conversation is set."))?;
     app.hub.changed(c.id);
@@ -209,7 +253,7 @@ fn seat_token(app: &App, me: &Player, c: &Call) -> String {
 }
 
 /// Closes the video room itself, so nobody can stay on, unseen and on our bill, after a call ends.
-async fn close_room(app: App, room: Uuid) {
+pub async fn close_room(app: App, room: Uuid) {
     // Both pages hang up by themselves when a call ends. This is for one that didn't.
     tokio::time::sleep(std::time::Duration::from_secs(3)).await;
     let url = format!("{}/twirp/livekit.RoomService/DeleteRoom", app.cfg.livekit_url.replacen("ws", "http", 1).trim_end_matches('/'));
@@ -233,23 +277,23 @@ pub async fn still_allowed(app: &App, c: &Call, headers: &HeaderMap) -> Result<(
 
 pub async fn join(State(app): State<App>, me: Player, headers: HeaderMap, Path(code): Path<String>) -> Result<Json<Seat>> {
     let mut c = by_code(&app, &code).await?;
-    if c.matched && !c.seats(me.id) {
-        return Err(Error::NotFound);
-    }
+    greet(&c, Some(me.id))?;
     if c.ended_at.is_some() {
         return Err(ENDED);
     }
     still_allowed(&app, &c, &headers).await?;
     if !c.seats(me.id) {
-        let taken = Error::Refused(StatusCode::CONFLICT, "This seat is taken.");
-        let blocked: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM blocks WHERE (blocker = $1 AND blocked = $2) OR (blocker = $2 AND blocked = $1))").bind(me.id).bind(c.host).fetch_one(&app.db).await?;
         // Someone who was blocked sees the same message as anyone else.
-        if blocked {
-            return Err(taken);
+        if blocked(&app.db, me.id, c.host).await? {
+            return Err(TAKEN);
         }
-        // Read back, because the host may have just changed the conversation.
-        c = sqlx::query_as("UPDATE calls SET guest = $2 WHERE id = $1 AND guest IS NULL AND host IS NOT NULL RETURNING *").bind(c.id).bind(me.id).fetch_optional(&app.db).await?.ok_or(taken)?;
+        // Read back, because the host may have just changed the conversation. A seat that emptied for good during a talk isn't free.
+        c = sqlx::query_as("UPDATE calls SET guest = $2 WHERE id = $1 AND guest IS NULL AND host IS NOT NULL AND started_at IS NULL AND ended_at IS NULL RETURNING *").bind(c.id).bind(me.id).fetch_optional(&app.db).await?.ok_or(TAKEN)?;
         app.hub.changed(c.id);
+    }
+    if c.saved_for.is_some() && !app.hub.here(c.id, me.id) {
+        // Days can pass between two visits, so a yes to recording from the last one doesn't carry over.
+        sqlx::query("UPDATE calls SET host_records = host_records AND host IS DISTINCT FROM $2, guest_records = guest_records AND guest IS DISTINCT FROM $2 WHERE id = $1 AND started_at IS NULL").bind(c.id).bind(me.id).execute(&app.db).await?;
     }
     Ok(Json(Seat { call_id: c.id, token: seat_token(&app, &me, &c), mission_id: c.mission_id, url: app.cfg.livekit_url.clone() }))
 }
@@ -355,7 +399,7 @@ pub async fn finish(app: &App, id: Uuid, by: Option<Uuid>) -> Result<()> {
     tx.commit().await?;
     if let Some(c) = ended {
         tokio::spawn(close_room(app.clone(), id));
-        if c.matched && c.started_at.is_none() {
+        if c.matched && c.saved_for.is_none() && c.started_at.is_none() {
             // Someone who came and sat here alone goes first when they look again.
             for p in [c.host, c.guest].into_iter().flatten().filter(|p| by != Some(*p) && app.hub.here(id, *p)) {
                 matching::owe(app, p).await;
@@ -367,8 +411,18 @@ pub async fn finish(app: &App, id: Uuid, by: Option<Uuid>) -> Result<()> {
     Ok(())
 }
 
-pub async fn end(State(app): State<App>, me: Player, Path(code): Path<String>) -> Result<StatusCode> {
-    finish(&app, mine(&app, &code, me.id).await?.id, Some(me.id)).await?;
+#[derive(serde::Deserialize)]
+pub struct End {
+    /// Sent by a booth when someone walks out of it, rather than by "Not now": a saved seat stays until the talk has started.
+    #[serde(default)]
+    keep: bool,
+}
+
+pub async fn end(State(app): State<App>, me: Player, Path(code): Path<String>, Query(q): Query<End>) -> Result<StatusCode> {
+    let c = expecting(&app, &code, me.id).await?;
+    if !(q.keep && c.saved_for.is_some() && c.started_at.is_none()) {
+        finish(&app, c.id, Some(me.id)).await?;
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -380,10 +434,14 @@ pub struct Report {
 
 /// Reporting always blocks too, so the two are never seated together again.
 pub async fn report(State(app): State<App>, me: Player, Path(code): Path<String>, Json(b): Json<Report>) -> Result<StatusCode> {
-    let c = mine(&app, &code, me.id).await?;
+    let c = expecting(&app, &code, me.id).await?;
     let other = c.other(me.id).ok_or(bad("Nobody else is in this call."))?;
-    sqlx::query("INSERT INTO blocks (blocker, blocked) VALUES ($1, $2) ON CONFLICT DO NOTHING").bind(me.id).bind(other).execute(&app.db).await?;
+    let mut tx = app.db.begin().await?;
+    seats::hold(&mut tx, me.id, other).await?;
+    sqlx::query("INSERT INTO blocks (blocker, blocked) VALUES ($1, $2) ON CONFLICT DO NOTHING").bind(me.id).bind(other).execute(&mut *tx).await?;
+    tx.commit().await?;
     matching::part(&app, me.id, other).await;
+    seats::part(&app, me.id, other).await?;
     if !b.reason.trim().is_empty() {
         let reason: String = b.reason.chars().take(1000).collect();
         sqlx::query("INSERT INTO reports (call_id, reporter, reported, reason, created_at) VALUES ($1, $2, $3, $4, $5)").bind(c.id).bind(me.id).bind(other).bind(reason).bind(now()).execute(&app.db).await?;

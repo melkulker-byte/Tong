@@ -71,6 +71,8 @@ export class Call {
 		this.state = 'reconnecting';
 		try {
 			const seat = await api<Seat>('POST', `/calls/${this.code}/join`);
+			// Sitting down again in a saved seat starts from no, so a yes has to be said again.
+			if (!this.live?.started_at) this.#unsent = true;
 			// The call can end while a replacement pass or device is pending.
 			if (this.#closed()) return;
 			await this.#room.connect(seat.url, seat.token);
@@ -177,12 +179,13 @@ export class Call {
 		void this.#room.disconnect();
 		return flushed;
 	}
-	async leave() {
+	/** `keep` leaves a saved seat as it was, unless the talk has started. */
+	async leave(keep = false) {
 		if (this.#closed()) return;
 		this.state = 'leaving';
 		this.#tell({ t: 'spoke', ms: this.#spoke });
 		await this.#release();
-		await api('POST', `/calls/${this.code}/end`).catch(() => {});
+		await api('POST', `/calls/${this.code}/end${keep ? '?keep=true' : ''}`).catch(() => {});
 		this.#ws?.close();
 		this.state = 'over';
 	}

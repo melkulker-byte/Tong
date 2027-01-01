@@ -12,4 +12,8 @@ here: boolean,
 /**
  * Tong put you together. Voice only, and no link to send.
  */
-matched: boolean, };
+matched: boolean, 
+/**
+ * Who the other seat is saved for, after an earlier talk. Only the two of you are told.
+ */
+saved_for: string | null, };
