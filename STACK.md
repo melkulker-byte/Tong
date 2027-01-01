@@ -107,7 +107,7 @@ Placement, the starter path and streaks fill out the first version after that. R
 | Video between strangers | Someone can show something a transcript will never catch, and we don't record video | Test the frame checker on 200 ordinary webcam images with varied skin tones before step 5. Until then, video calls are by invite only. |
 | Calls on iPhone | Reports about mic access inside app wrappers are mixed | Test mic and camera on a real iPhone during step 2 |
 | iPhone reminders | Web push works only after the app is added to the Home Screen (iOS 16.4+) | Fine for early testers; Capacitor fixes it later |
-| Where voice data goes | OpenRouter passes audio to Cohere and transcripts to a company that runs Qwen. It lists both models with companies that keep nothing, except suspected child abuse material. | Every OpenRouter request asks only for companies that keep nothing. Still to do: name every service in the consent text |
+| Where voice data goes | OpenRouter passes audio to Cohere and transcripts to a company that runs Qwen. It lists both models with companies that keep nothing, except suspected child abuse material. | Every OpenRouter request asks only for companies that keep nothing. The consent text and `/privacy` name every service |
 | Rescue hints feel slow | On the test PC the tutor alone takes 2.7 to 4.4 seconds, so most requests hit the 5-second limit and show the handwritten hint | Time it on hosted models, then show the hint as it's written |
 
 ## Rough cost of a ten-minute call

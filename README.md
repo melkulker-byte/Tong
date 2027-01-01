@@ -43,10 +43,12 @@ cargo build -p tong-server; node --test tests/api.test.mjs tests/limits.test.mjs
 npm --prefix web run build; npm --prefix web test
 ```
 
-The last one opens two Chrome browsers that call each other. It needs LiveKit running. Before changing the tutor model, run the judgement test in [ai.rs](crates/server/src/ai.rs): it fails if the model corrects good Spanish.
+The last one opens two Chrome browsers that call each other. It needs LiveKit running. `node --test web/tests/privacy.test.mjs` checks the privacy page without it. Before changing the tutor model, run the judgement test in [ai.rs](crates/server/src/ai.rs): it fails if the model corrects good Spanish.
 
 After changing a type in `crates/core`, run `cargo test -p tong-core --features ts` to update the web app's copy. After changing rules or content, run `npm --prefix web run wasm`.
 
 ## Your data
 
 Audio is saved only when both people say yes. It's deleted once the recap is written, or as soon as either person says no. Deleting your data in the app also removes your words from your friends' recaps.
+
+The app's own page, `/privacy`, tells people all of this and names every service. Change it whenever you change what Tong saves, sends or deletes. Nothing goes online until [contact.ts](web/src/lib/contact.ts) has a real address for people to write to.

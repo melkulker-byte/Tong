@@ -78,6 +78,8 @@ button:enabled:active, a:active { transform: scale(.968); transition-duration: .
 }
 .check b { display: block; color: var(--cream); font-size: 17px; font-weight: 600; }
 .check span { font-size: 15px; color: var(--pale); }
+.fine a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; font-size: 15px; color: var(--pale); }
+.check + .fine { margin-top: -8px; }
 .oops, .page > p.oops { color: #ffb9ac; font-weight: 550; }
 .page { display: grid; gap: 16px; align-content: start; width: min(100%, 632px); margin: auto; padding: calc(var(--bar) + clamp(26px, 6svh, 84px)) 22px calc(48px + var(--tabs)); }
 .page h1 { font-size: clamp(37px, 8.75vw, 53px); margin-bottom: 6px; }

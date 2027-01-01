@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Who you are to the other person. Asked only when you're about to talk to someone.
 	import Cups from './diner/Cups.svelte';
+	import PrivacyLink from './PrivacyLink.svelte';
 	import { signUp } from './store.svelte.ts';
 	let { title = 'What should we call you?', button = 'Continue' }: { title?: string; button?: string } = $props();
 	let name = $state(''), adult = $state(false), oops = $state(''), busy = $state(false);
@@ -21,6 +22,7 @@
 	<h1>{title}</h1>
 	<div class="field"><label class="vh" for="name">Your name</label><input id="name" disabled={busy} bind:value={name} maxlength="24" autocomplete="given-name" placeholder="Your first name" /></div>
 	<label class="check"><input type="checkbox" disabled={busy} bind:checked={adult} /><b>I’m 18 or older</b></label>
+	<p class="fine"><PrivacyLink /></p>
 	{#if oops}<p class="oops" role="alert">{oops}</p>{/if}
 	<button class="cta" disabled={busy} aria-live="polite">{busy ? 'One moment' : button}</button>
 </form>

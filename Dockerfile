@@ -17,6 +17,8 @@ WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web ./
+# This image is how Tong goes online, and the privacy page promises an address to write to.
+RUN grep -Eq "contact: string = '[^' ]+@[^' ]+'" src/lib/contact.ts || { echo "Set a real contact address in web/src/lib/contact.ts before putting Tong online." >&2; exit 1; }
 COPY --from=rules /wasm src/lib/wasm
 RUN npm run build
 

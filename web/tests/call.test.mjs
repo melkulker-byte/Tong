@@ -182,6 +182,10 @@ test('a phone and a desktop meet, get help, and get a recap that feeds practice'
  await phone.setViewportSize({width:320, height:568});
  await button(phone, /of 3/).click(); await expect(button(phone,'Yes, record')).toHaveCount(0);
  await button(phone, /of 3/).click();
+ // Reading about privacy opens beside the call and answers nothing.
+ const [about] = await Promise.all([phone.context().waitForEvent('page'), link(phone, /Who handles it/).tap()]);
+ await expect(about.getByRole('heading', { name: 'Your privacy' })).toBeVisible(); await about.close();
+ await expect(button(phone, 'Yes, record')).toBeVisible(); await expect(button(desk, 'Recording')).toHaveCount(0);
  await button(phone, 'No thanks').tap();
  await expect(button(phone, 'Recap off')).toBeVisible();
  await expect(button(desk, 'Recording')).toHaveCount(0);

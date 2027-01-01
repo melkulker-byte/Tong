@@ -5,6 +5,7 @@
 	import { createLocalAudioTrack, createLocalVideoTrack, VideoPresets, type LocalAudioTrack, type LocalVideoTrack } from 'livekit-client';
 	import Hello from '#lib/Hello.svelte';
 	import Icon from '#lib/Icon.svelte';
+	import PrivacyLink from '#lib/PrivacyLink.svelte';
 	import { api, ApiError } from '#lib/api.ts';
 	import { Call } from '#lib/call.svelte.ts';
 	import { missions } from '#lib/core.ts';
@@ -224,7 +225,8 @@
 			<h1>{mission.title}</h1>
 			<p>{invite.mine ? mission.brief : `With ${invite.host}. ${mission.brief}`}</p>
 			{#if blocked}<p class="oops" role="alert">{blocked}</p><button class="ghost" onclick={look}>Try again</button>{/if}
-			<label class="check"><input type="checkbox" checked={record} disabled={sitting} onchange={(e) => agree(e.currentTarget.checked)} /><span><b>Record our voices for a recap</b>Only if you both say yes. Services we rent turn it into text and don’t keep it. We delete the audio once the recap is written.</span></label>
+			<label class="check"><input type="checkbox" checked={record} disabled={sitting} onchange={(e) => agree(e.currentTarget.checked)} /><span><b>Record our voices for a recap</b>Only if you both say yes. To write it, OpenRouter passes the sound to Cohere and the words to a company that runs Qwen. We ask for companies that don’t keep them. We delete the audio once the recap is written.</span></label>
+			<p class="fine"><PrivacyLink /></p>
 			{#if oops}<p class="oops" role="alert">{oops}</p>{/if}
 			<button class="cta" disabled={sitting || looking || changing || cameraBusy || !audio} onclick={sit}>{sitting ? 'Taking your seat' : 'Take your seat'}</button>
 		</div>
@@ -274,7 +276,7 @@
 			{#if call.needsTap}<button class="cta" onclick={call.hear}>Tap to hear {them?.name ?? 'the call'}</button>{/if}
 			{#if !list && requested && !declined && !help && !call.needsTap}
 				<div class="ask" role="group" aria-label="Recording request">
-					<p>{them?.name} would like a recap. Record both voices? We delete the audio afterwards.</p>
+					<p>{them?.name} would like a recap. Record both voices? We delete the audio afterwards. <PrivacyLink text="Who handles it?" /></p>
 					<button class="ghost" onclick={() => agree(false)}>No thanks</button>
 					<button class="ghost" onclick={() => agree(true)}>Yes, record</button>
 				</div>
@@ -384,6 +386,8 @@
 	.ctl .end { background: var(--stop); }
 	.ctl .end:hover { background: #b92c1c !important; }
 	.ask .ghost { min-height: 44px; font-size: 15px; padding-inline: 12px; }
+	/* Its own line, and tall, so a tap that misses it can't answer the question below. */
+	.ask p :global(a) { display: flex; align-items: center; width: fit-content; min-height: 44px; margin-bottom: -6px; }
 	.hint { width: 100%; max-width: 560px; padding: 20px; border-radius: 26px; background: var(--cream); color: var(--ink); animation: in .35s cubic-bezier(.2, 1, .3, 1); }
 	@keyframes in { from { transform: translateY(24px); opacity: 0; } }
 	.hint p { font-weight: 650; color: #685a4a; }

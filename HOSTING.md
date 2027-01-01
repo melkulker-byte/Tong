@@ -16,6 +16,8 @@ Prices were checked on 2026-12-31. $5 of OpenRouter credit covers roughly 125 re
 
 Render deploys from `main`, so merge the pull request first.
 
+Then put an address people can write to about their data in [contact.ts](web/src/lib/contact.ts). Until you do, the build in step 4 stops and says so.
+
 ## 2. LiveKit: voice and video
 
 1. Create a project on the free Build plan.
@@ -25,6 +27,7 @@ Render deploys from `main`, so merge the pull request first.
 
 1. Buy $5 of credit. **Leave automatic top-up off**, so it can never spend more than you put in.
 2. Create an API key, and give it a spending limit too.
+3. Don't turn on any setting that stores or logs your requests. The privacy page says we ask for companies that don't keep them.
 
 ## 4. Render: the app
 
@@ -71,8 +74,8 @@ Before real people use Tong, change both `plan` lines in [render.yaml](render.ya
 - **Recordings** stay on Render's temporary storage until the recap is written. Never add a disk, because Render keeps copies of disks for 7 days.
 - **Who hears the audio:** OpenRouter passes it to Cohere, and the transcript to a company that runs Qwen. Every request asks only for companies that don't keep data. OpenRouter's one exception is suspected child abuse material, which it may keep and report.
 - **Reports:** nobody is alerted when someone files a report. Look in the `reports` table.
-- **Before you invite people you don't know,** Tong needs a privacy page that names these services, real accounts, age checks and someone reading reports.
+- **Before you invite people you don't know,** Tong needs real accounts, age checks and someone reading reports. The privacy page, `/privacy`, says it has none of these yet and names these services. Update it when any of that changes.
 
 ## If OpenRouter stops offering the speech model
 
-[speech/modal_app.py](speech/modal_app.py) runs the same model on a rented GPU at [Modal](https://modal.com). It costs more, about $0.15 per recorded call, and we haven't deployed it. Set a monthly budget there first, run `modal deploy speech/modal_app.py`, then set `SPEECH_URL` to the address it prints with `/v1` added, and `SPEECH_KEY` to a Modal proxy token (`wk-….ws-…`).
+[speech/modal_app.py](speech/modal_app.py) runs the same model on a rented GPU at [Modal](https://modal.com). It costs more, about $0.15 per recorded call, and we haven't deployed it. First change the recording question and `/privacy`, because they name who hears the audio. Set a monthly budget there first, run `modal deploy speech/modal_app.py`, then set `SPEECH_URL` to the address it prints with `/v1` added, and `SPEECH_KEY` to a Modal proxy token (`wk-….ws-…`).
