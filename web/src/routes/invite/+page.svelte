@@ -9,6 +9,7 @@
 	let busy = $state(''), oops = $state('');
 
 	async function start(mission_id: string) {
+		if (busy) return;
 		busy = mission_id;
 		oops = '';
 		try { const { code } = await api<Invite>('POST', '/calls', { mission_id }); await goto(`/booth/${code}`); }
@@ -18,14 +19,15 @@
 
 <svelte:head><title>Invite a friend · Tong</title></svelte:head>
 
-<div class="page">
+<div class={['page', { welcome: !store.me }]}>
 	{#if !store.me}
-		<Hello title="What should your friend see?" />
+		<Hello title="What’s your first name?" />
 	{:else}
-		<h1>What will you two sort out?</h1>
-		<p>Pick one. You’ll get a link to send to your friend.</p>
+		<h1>Pick a conversation</h1>
+		<p>You’ll get a link to share once you take your seat.</p>
 		{#each missions as m (m.id)}
-			<button class="row" disabled={!!busy} onclick={() => start(m.id)}><span><b>{m.title}</b>{m.brief}</span><Icon name="arrow" /></button>
+			<button class="row" aria-busy={busy === m.id} disabled={!!busy} onclick={() => start(m.id)}><span><b>{m.title}</b>{m.brief}</span>
+				{#if busy === m.id}<span role="status">Opening…</span>{:else}<Icon name="arrow" />{/if}</button>
 		{/each}
 		{#if oops}<p class="oops" role="alert">{oops}</p>{/if}
 	{/if}

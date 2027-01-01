@@ -1,0 +1,120 @@
+import { writable } from 'svelte/store'
+import { contact } from './contact.js'
+
+// The app and demo share this one preference. No personal or practice data
+// crosses the boundary between a rehearsal and a call.
+const KEY = 'tong.sound'
+function read() {
+  try {
+    const value = localStorage.getItem(KEY)
+    if (value !== null) return value === 'on'
+    return JSON.parse(localStorage.getItem('tong.diner.v1') || '{}').sound !== false
+  } catch {
+    return true
+  }
+}
+let enabled = read()
+export const audible = writable(enabled)
+let ctx, output, quiet = false, last = -1
+const samples = new Map()
+const level = () => enabled && !quiet ? 0.43 : 0
+function adjust() {
+  if (!ctx) return
+  const now = ctx.currentTime
+  const current = output.gain.value
+  output.gain.cancelScheduledValues(now)
+  output.gain.setValueAtTime(current, now)
+  output.gain.linearRampToValueAtTime(level(), now + (quiet ? 0.008 : 0.018))
+}
+export function unlock() {
+  if (!enabled || quiet || !window.AudioContext) return
+  if (!ctx) {
+    try {
+      ctx = new AudioContext({ latencyHint: 'interactive' })
+      output = ctx.createGain()
+      output.gain.value = level()
+      output.connect(ctx.destination)
+      // Mobile browsers can freeze the audio clock while a call owns
+      // the output. Reapply its current target when the device returns.
+      ctx.addEventListener('statechange', () => {
+        if (ctx?.state === 'running' && output.gain.value !== Math.fround(level())) adjust()
+      })
+    } catch {
+      ctx = output = undefined
+      return
+    }
+  }
+  if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
+}
+export function bus() {
+  return level() && ctx ? { ctx, output } : null
+}
+// LiveKit owns the speakers during a conversation. This graph connects only
+// to the browser output. It has no access to the mic, tracks or recorder.
+export function conversation(on) {
+  if (quiet === on) return
+  quiet = on
+  adjust()
+}
+function apply(on) {
+  enabled = on
+  audible.set(on)
+  adjust()
+}
+export function sound(on) {
+  apply(on)
+  try {
+    localStorage.setItem(KEY, on ? 'on' : 'off')
+  } catch { /* Session preference still works. */ }
+  if (on) {
+    unlock()
+    cue('on')
+  }
+}
+export function cue(kind = 'tap') {
+  if (!ctx || !level() || kind === 'none' || document.hidden) return
+  const now = ctx.currentTime
+  if (now - last < 0.046 && kind === 'tap') return
+  last = now
+  if (!samples.has(kind)) samples.set(kind, contact(ctx, kind))
+  const shot = ctx.createBufferSource()
+  shot.buffer = samples.get(kind)
+  shot.connect(output)
+  shot.start(now)
+}
+export const bell = () => cue('bell')
+
+export function listenToControls() {
+  function press(e) {
+    if (e.defaultPrevented || !(e.target instanceof Element)) return
+    const target = e.target.closest('button, a[href], summary, input[type=checkbox]')
+    if (!target || target.matches(':disabled, [aria-disabled=true], [data-cue=none]')) return
+    unlock()
+    const name = target.dataset.cue
+    if (name === 'unlock') return
+    if (name) cue(name)
+    else if (target.matches('input')) cue(target.checked ? 'on' : 'off')
+    else if (target.hasAttribute('aria-checked')) cue(target.ariaChecked === 'true' ? 'off' : 'on')
+    else if (target.matches('nav a, nav button, .dock button, .tabs button, .scrub button')) cue('step')
+    else if (target.matches('.cta, .primary, .start')) cue('press')
+    else cue()
+  }
+  function sync(e) {
+    if (e.key === KEY) apply(read())
+  }
+  document.addEventListener('click', press, true)
+  window.addEventListener('storage', sync)
+  return () => {
+    document.removeEventListener('click', press, true)
+    window.removeEventListener('storage', sync)
+  }
+}
+
+export function speak(text) {
+  if (!window.speechSynthesis || quiet) return
+  speechSynthesis.cancel()
+  const u = new SpeechSynthesisUtterance(text)
+  u.lang = 'es-ES'
+  u.rate = 0.88
+  speechSynthesis.speak(u)
+}

@@ -4,6 +4,8 @@ Learn Spanish by talking. Two friends meet on a video call with something to sor
 
 [PLAN.md](PLAN.md) is the long-term plan and [STACK.md](STACK.md) explains the technology.
 
+Choose **Try a demo** on Home for a simulated conversation. Cancel the search to explore Solo, Puzzles, Duels and Ranked. **Invite a friend** starts a real booth. Both paths share the [diner and matchmaking sequence](design/preview/ART.md). The [standalone preview](design/preview/README.md) can also run without the server.
+
 ## Run it on this PC
 
 You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) running, [Rust](https://rustup.rs), Node 22.17 or newer, and `wasm-bindgen-cli` 0.2.132. LiveKit goes in `.tools/livekit`.

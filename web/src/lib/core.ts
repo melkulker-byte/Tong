@@ -10,9 +10,9 @@ import type { Situation } from './types/Situation.ts';
 export let situations: Situation[] = [];
 export let missions: Mission[] = [];
 
-export async function load() {
+export async function load({ fetch }: { fetch: typeof globalThis.fetch }) {
 	if (missions.length) return;
-	await init();
+	await init({ module_or_path: fetch(new URL('./wasm/tong_wasm_bg.wasm', import.meta.url)) });
 	situations = JSON.parse(wasm.situations());
 	missions = JSON.parse(wasm.missions());
 }

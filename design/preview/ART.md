@@ -1,0 +1,53 @@
+# After Hours · Art and motion
+
+From far away you see the sign. Up close you see a person’s face. The entrance, a light above the booth and the opening in a sheet of pearl lead your eye from one to the other.
+
+## References and choices
+
+- **Diner.** The enamel roof, cream tabletops, ribbed vinyl, frosted globes and checker floor give perspective a familiar scale. The small T in the header is the first stroke of the diner sign. The full name belongs to the building. A few flat shapes and one shadow describe each illustrated object. The cup, puzzle pieces, headphones and trophy look like items you could pick up at a table.
+- **Metalheart.** It appears where space bends, in the creature you follow and in the moment you meet. In [Styx’s The Space Between a Rainbow](https://payhip.com/b/4TiGN) and [Dreamy Fractals Fluttering](https://payhip.com/b/Chmt0), we looked at how broad, translucent shapes wrap around a pocket of empty space. That opening became the path to the diner and then to the partner. [Aezakmi’s street work](https://t.me/a3zakm11/228) and [NUR’s profile of the artist](https://nurfestival.com/en/nurnowt2-en/) informed the sharper graphic cuts at the edges. The [CARI archive](https://cari.institute/aesthetics/metalheart) and [Web Design Museum](https://www.webdesignmuseum.org/exhibitions/metalheart-aesthetic-in-web-design) give historical context. All of the geometry and line work in the sequence are original.
+- **Frutiger Aero.** Clear glass, gravity-defying drops, a warm horizon reflected in metal and light passing through the edges of objects carry the optimism of the material. The [FX rebrand motion study](https://gmunk.com/FX-Rebrand) was a reference for following light and form through a refractive space.
+- **Apple and Teenage Engineering.** Host Grotesk sets headings and controls. Tabular numbers keep timers steady. A 44-pixel or larger touch target is the starting point for the queue. The controls stay in place during the camera move. The type and buttons remain outside the distorted image.
+
+Warm black (`#121110`), ivory (`#fff5e6`), tomato enamel and tungsten light (`#ffd399`) anchor the palette. There’s one brightly lit action in each group. The red end-call button stays distinct from the amber primary action. White pearl catches the room’s peach and champagne reflections. Glows sit behind sharp silhouettes. A thin dark edge gives each bright fold a direction.
+
+## How the two versions meet
+
+The main app keeps its three destinations and the invitation at the centre of the original home screen. The diner sits on a warm horizon in otherwise empty space. One window has an empty seat. The paired cups on the invitation echo the coffee sign on the earlier building. On Friends, two enamel mugs tilt together in a small toast. Their handles face out toward two people. On a phone the mugs sit beside the heading to keep the first contact in reach. Practice and recaps use the same pendant light and horizon seen through that window.
+
+The five experimental modes live in the [demo](../../web/src/lib/demo). The real booth uses the same camera while the host waits, with a live self-view, link sharing and device controls. Only the first server snapshot can start a waiting sequence. An existing call goes straight to the other person. Arrival takes at most 1.95 seconds there, is skippable and leaves audio available immediately. Hidden, paused and reduced-motion arrivals go directly to the call.
+
+## The shot
+
+Times in the table start at the match event. An early result uses a shorter cut. A paused or reduced-motion search can finish on a still.
+
+| Seconds | Direction |
+| --- | --- |
+| Before the match | Cross close to the lens. Arc toward the doors, pass through and drift between tables. The camera slows at the ends of its search path. Guests continue talking on independent clocks. |
+| 0 to 0.88 | A free booth answers with a light and a directional chime. The room slows toward 7% speed. The shell hovers, turns and draws in nearby particles. |
+| 0.88 to 1.28 | The partner's name appears. The soul draws back and its fins spread. The camera follows a beat later. |
+| 1.28 to 2.62 | Bank toward the empty table. Keep the core clear of the pendant and give the number sign a moment to register. |
+| 2.62 to 3.35 | Three uneven folds of pearl unfurl from the soul. The sign and tables bend along their edges. |
+| 3.35 to 4.20 | Reveal the lobby beneath the wave. The last highlight settles into the orbit around the measured portrait. A compact ring clears the name on phones. |
+
+## Construction
+
+[Queue.svelte](../../web/src/lib/demo/Queue.svelte) supplies demo events. [BoothWait.svelte](../../web/src/lib/BoothWait.svelte) supplies the real invitation state. [Flight.svelte](../../web/src/lib/diner/Flight.svelte) owns the shared clock, visibility, audio and handoff. [motion.js](../../web/src/lib/diner/flight/motion.js) projects the aisle, selects a visible vacancy and defines the flight path. The render entry point is [flight.js](../../web/src/lib/diner/flight.js).
+
+- [petals.js](../../web/src/lib/diner/flight/petals.js) bends clear sheets along a pair of curves. A highlight and its dotted trace share a path. Each tip sits at a different depth, so the nearer tips pass the camera first. Leave the space between them clear for the sign.
+- The vector set uses projected illustrations with occlusion and parallax. [space.js](../../web/src/lib/diner/flight/space.js), [exterior.js](../../web/src/lib/diner/flight/exterior.js) and [interior.js](../../web/src/lib/diner/flight/interior.js) draw the exterior and seven rows of booths. Eleven pairs of paper guests share a skeleton. [story.js](../../web/src/lib/diner/flight/story.js) times responses, laughter, gestures, blinks and sips. The lip of each cup follows the guest's head at the top of the lift. The façade glow and its reflection are clipped around the doorway so the same sky stays visible as the camera crosses the threshold.
+- [glide.js](../../web/src/lib/diner/flight/glide.js) keeps the core moving into the scene as it banks. A reversal in the image leaves the forward direction intact. Each foil follows a different curve and its tip follows positions from the preceding fraction of a second. [shell.js](../../web/src/lib/diner/flight/shell.js) sweeps elliptical cross sections along these curves. [The surface shader](../../web/src/lib/diner/flight/shell.frag) picks up the passing pendant lights and warmer reflections inside the diner. [soul.js](../../web/src/lib/diner/flight/soul.js) supplies the light, wake, fine wires and a vector fallback using the same curves. Nearer booths occlude the flight and its reflection on the floor.
+- [mercury.frag](../../web/src/lib/diner/flight/mercury.frag) bends the image and integrates the fast move along the shutter direction. A logarithmic spiral winds three unequal folds around the eye of the lens. Surface normals drive reflections and grazing highlights. Scored lines travel with the folds. The iris opens over the partner’s portrait after the lobby has mounted beneath the opaque image. The portrait appears first. The name follows when the rim has cleared the type. Both use the same animation clock as the lens. [sweep.js](../../web/src/lib/diner/flight/sweep.js) provides an animated vector version when hardware WebGL 2 is unavailable or the context is lost.
+- [quality.js](../../web/src/lib/diner/flight/quality.js) samples frame intervals and drawing cost. It dials back small details and pixel density under load, then recovers gradually. On slow texture transfers the renderer submits a completed view of the room to the shader and controls its resolution independently from the chrome.
+
+## Illustration and audio
+
+The diner, characters, soul, symbols and signs are procedural Canvas or original SVG drawings. The main app keeps its small line icons. Lucide supplies the corresponding demo controls. The four fictional profile portraits in `web/src/lib/demo/assets/art/faces.jpg` were generated as a single illustrated contact sheet with ImageGen. A warm midcentury palette, simple silhouettes, soft highlights and paper grain tie the portraits to the diner. The puppets are drawn and articulated separately.
+
+The Sound tool supplied four original effects in `web/src/lib/diner/assets/audio/`. The room bed, close chatter and laughter, utensil and seat sounds, and liquid shimmer were trimmed and mixed for this preview. [soundscape.js](../../web/src/lib/diner/flight/soundscape.js) adds synthesized air, resonances and a chime. Each occupied table has its own distance, filtering, stereo position, playback offset and rate. Gesture timing cues the shorter sounds. The quiet approach gives way to the room at the doors, then the room recedes around the selected booth.
+
+[contact.js](../../web/src/lib/diner/contact.js) gives the controls the sound of a ceramic cup against the counter. A damped body, the rim and a brief return distinguish a tap, a switch and a heavier press. The rim of the confirmation shares its 1,216 Hz resonance with the booth chime. A match near the start uses a quieter chime because the room is still silent. On [Friends](../../web/src/lib/demo/Clink.svelte), the rims meet 180 milliseconds into the motion. The three short strokes above the mugs and the ceramic sound share that animation event. The toast plays once. With reduced motion it stays still and only the navigation sound plays.
+
+[air.js](../../web/src/lib/diner/flight/air.js) reads the camera’s distance from the doors. A pair of fine, moving textures passes from left to right as the sheets part. Each glint lasts between four and fifteen milliseconds. The same texture returns at the iris. Its stereo width and brightness follow the progress of the shader, including on the shorter cut. The room ducks once when a seat is found. A low moving layer carries through the last frame of the turn. The effects fade to zero on a live peer or a confirmed call, whichever arrives first. This bus never connects to a microphone or to recorded speech.
+
+We compared two takes each of eight effects from [Sony Research Woosh](https://github.com/SonyResearch/Woosh) with the browser synthesis and existing effects. The soft tail of the pass and the weight of the smaller glass contacts were useful references. Extra impacts, variable onset times and background noise made the samples less suited to fast controls. The browser version can time the spring return in milliseconds and position the pass from camera data on every frame. No Woosh output or weights are included. The released weights have [noncommercial terms](https://github.com/SonyResearch/Woosh#license).

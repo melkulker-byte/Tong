@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import Icon from '#lib/Icon.svelte';
+	import Listen from '#lib/Listen.svelte';
 	import Person from '#lib/Person.svelte';
 	import { api, ApiError } from '#lib/api.ts';
 	import { store, sync } from '#lib/store.svelte.ts';
@@ -11,16 +12,37 @@
 
 	const id = page.params.id;
 	let r = $state<Recap | null>(store.recaps.find((x) => x.call_id === id) ?? null);
-	let picked = $state(0), oops = $state('');
+	let picked = $state(0), width = $state(0), oops = $state('');
+	function scrub(e: KeyboardEvent, index: number) {
+		if (!r) return;
+		const last = r.fixes.length - 1;
+		const move = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: last }[e.key];
+		if (move === undefined) return;
+		e.preventDefault();
+		const group = (e.currentTarget as HTMLButtonElement).parentElement;
+		const target = group?.querySelectorAll('button')[Math.max(0, Math.min(move, last))];
+		target?.focus();
+		target?.click();
+	}
 	const fix = $derived(r?.fixes[picked]);
 	const tag = (f: Fix) => (f.kind === 'stuck' ? 'You asked for help' : 'Small slip');
-	const spots = $derived(r ? spread(r.fixes.map((f) => (f.at / Math.max(1, r!.length_ms)) * 100)) : []);
+	const spots = $derived(r ? spread(r.fixes.map((f) => (f.at / Math.max(1, r!.length_ms)) * 100), width) : []);
 	const title = $derived(!r ? 'Your talk' : r.fixes.length === 1 ? 'One moment worth another look' : r.fixes.length ? `${['', '', 'Two', 'Three'][r.fixes.length] ?? r.fixes.length} moments worth another look` : r.status === 'working' ? 'Writing your recap' : r.status === 'ready' ? 'Nothing to fix' : 'You made it through');
 
 	onMount(() => {
 		let timer: ReturnType<typeof setTimeout>, stop = false;
 		const look = async () => {
-			try { r = await api<Recap>('GET', `/recaps/${id}`); oops = ''; if (r.status !== 'working') return void sync(); }
+			try {
+				const fresh = await api<Recap>('GET', `/recaps/${id}`);
+				if (stop) return;
+				// A correction can arrive before the sentence still being read.
+				// Keep the active sentence and the practice link together.
+				const current = r?.fixes[picked]?.moment_id;
+				picked = Math.max(0, fresh.fixes.findIndex((f) => f.moment_id === current));
+				r = fresh;
+				oops = '';
+				if (r.status !== 'working') return void sync();
+			}
 			catch (e) { if (e instanceof ApiError && e.status && e.status < 500) return void (oops = e.message); if (!r) oops = (e as Error).message; }
 			if (!stop) timer = setTimeout(look, 2500);
 		};
@@ -46,15 +68,18 @@
 		<h1>{title}</h1>
 		<div class="frame">
 			<Person who="you" /><div class="shade"></div>
-			{#key picked}
+			{#key fix.moment_id}
+				<Listen text={fix.exercise.better} />
 				<div class="subs" aria-live="polite">
 					{#if fix.said}<s lang="es">{fix.said}</s>{:else}<em>{fix.exercise.goal}</em>{/if}
 					<b lang="es">{fix.exercise.better}</b><span>{fix.exercise.better_en}</span>
 				</div>
 			{/key}
 		</div>
-		<div class="scrub" style:--at={spots[picked]}><i></i>
-			{#each r.fixes as f, i (f.moment_id)}<button style:--x={spots[i]} aria-pressed={i === picked} aria-label="{tag(f)}, at {clock(f.at)}" onclick={() => (picked = i)}></button>{/each}
+		<div class="scrub" role="group" aria-label="Conversation timeline">
+			<div class="track" bind:clientWidth={width} style:--at={spots[picked]} style:min-width={(r.fixes.length - 1) * 44 + 'px'}><i></i>
+			{#each r.fixes as f, i (f.moment_id)}<button style:--x={spots[i]} onkeydown={(e) => scrub(e, i)} aria-pressed={i === picked} aria-label="{tag(f)}, at {clock(f.at)}" onclick={() => (picked = i)}></button>{/each}
+			</div>
 		</div>
 		<div class="side">
 			<div class="list">
@@ -81,24 +106,33 @@
 {/if}
 
 <style>
-	.recap { min-height: 100dvh; display: grid; grid-template-rows: auto minmax(300px, 1fr); gap: 16px; padding: 76px 14px 96px; }
+	.recap { min-height: 100dvh; display: grid; grid-template-rows: auto minmax(300px, 1fr); gap: 16px; padding: calc(var(--bar) + 16px) 16px calc(var(--tabs) + 24px); }
 	.recap h1 { padding: 0 6px; font-size: clamp(38px, 10.5vw, 50px); }
-	.frame { position: relative; min-height: 330px; overflow: hidden; border-radius: 30px; background: #d9bd98; }
-	.frame .subs { position: absolute; z-index: 3; inset: auto 18px 24px; margin: auto; }
+	.frame { position: relative; min-height: 330px; overflow: hidden; border-radius: 30px; background: #432519; }
+	.frame .subs { position: absolute; z-index: 3; inset: auto 18px 24px; margin: auto; text-shadow: 0 1px 5px #100a08a6; }
+	/* Keep the correction legible over the seat rail, even when it wraps. */
+	.frame .subs::before {
+		content: ''; position: absolute; z-index: -1; inset: -42px -24px -26px; pointer-events: none;
+		background: linear-gradient(transparent, #100b0894 33%, #100b0830);
+	}
 	.frame s, .frame em { display: block; margin-bottom: 4px; font-size: 19px; font-style: normal; color: #f0e2cc; text-decoration-thickness: 2px; text-decoration-color: var(--coral); }
-	.frame .subs b { animation: in .45s .2s both cubic-bezier(.2, 1, .3, 1); }
+	.frame .subs b { animation: in .32s both cubic-bezier(.2, 1, .3, 1); }
 	@keyframes in { from { transform: translateY(24px); opacity: 0; } }
-	.scrub { position: relative; height: 52px; margin: 0 26px; }
-	.scrub::before, .scrub i { content: ''; position: absolute; left: -6px; right: -6px; top: 23px; height: 6px; border-radius: 9px; background: var(--rise); }
+	.scrub { overflow-x: auto; scrollbar-width: thin; padding: 0 26px; }
+	.track { position: relative; height: 52px; }
+	.track::before, .scrub i { content: ''; position: absolute; left: -6px; right: -6px; top: 23px; height: 6px; border-radius: 9px; background: var(--rise); }
 	.scrub i { right: auto; width: calc(var(--at) * 1% + 6px); background: var(--lamp); transition: width .5s cubic-bezier(.3, 1, .4, 1); }
-	.scrub button { position: absolute; z-index: 2; left: calc(var(--x) * 1%); top: 0; width: 52px; height: 52px; margin-left: -26px; display: grid; place-items: center; }
+	.scrub button { position: absolute; z-index: 2; left: calc(var(--x) * 1%); top: 4px; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%; display: grid; place-items: center; }
+	.scrub button:focus-visible { outline-offset: -1px; }
 	.scrub button::before { content: ''; width: 20px; height: 20px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 5px var(--night); transition: transform .25s; }
 	.scrub [aria-pressed='true'] { z-index: 3; }
 	.scrub [aria-pressed='true']::before { transform: scale(1.5); background: var(--lamp); }
 	.side, .list { display: contents; }
 	.chap { display: grid; gap: 8px; }
 	.chap time { color: var(--pale); font-variant-numeric: tabular-nums; font-weight: 650; }
-	.chap [aria-pressed='true'] { background: var(--rise); box-shadow: inset 0 0 0 2px var(--lamp); }
+	.chap button.row { border: 0; border-radius: 17px; padding: 14px 16px; }
+	.chap [aria-pressed='true'] { background: var(--deep); box-shadow: inset 0 0 0 1px #ffd39960; }
+	.chap [aria-pressed='true'] time { color: var(--lamp); }
 	.recap p { color: var(--pale); padding: 0 6px; }
 	.why b { color: var(--lamp); }
 	.win { display: flex; gap: 10px; align-items: center; color: var(--cream) !important; }
@@ -108,10 +142,25 @@
 	details p { margin-top: 8px; color: var(--pale); }
 	details .mine { color: var(--cream); }
 	.acts { display: grid; gap: 8px; }
-	@media (max-width: 899px) { .chap { display: none; } .recap details { order: 1; } }
+	@media (max-width: 899px) {
+		.chap { display: none; }
+		.recap details { order: 1; }
+		.recap { gap: 11px; max-width: 590px; margin: auto; grid-template-rows: auto minmax(232px, 1fr); }
+		.frame { min-height: 252px; border-radius: 23px; }
+		.recap h1 { font-size: clamp(32px, 8.8vw, 44px); }
+		.scrub { min-height: 52px; }
+	}
+	@media (max-height: 660px) and (max-width: 899px) {
+		.recap h1 { font-size: 28px; }
+		.frame { min-height: 200px; }
+		.recap { grid-template-rows: auto minmax(200px, 1fr); padding-top: calc(var(--bar) + 8px); }
+		.subs b { font-size: 23px; }
+		.subs span, .frame s, .frame em { font-size: 16px; }
+		.frame .subs { bottom: 12px; }
+	}
 	@media (min-width: 900px) {
-		.recap { height: 100dvh; min-height: 680px; padding: 92px 28px 28px; grid-template: auto 1fr auto / 1.7fr minmax(360px, 1fr); gap: 14px 24px; }
-		.recap h1 { grid-column: 1 / -1; font-size: clamp(44px, 4.6vw, 68px); }
+		.recap { height: 100dvh; min-height: 680px; padding: calc(var(--bar) + 12px) 28px 28px; grid-template: auto 1fr auto / 1.7fr minmax(360px, 1fr); gap: 14px 24px; }
+		.recap h1 { grid-column: 1 / -1; font-size: clamp(41px, 4.05vw, 62px); }
 		.frame { min-height: 0; border-radius: 34px; }
 		.scrub { grid-row: 3; }
 		.side { grid-area: 2 / 2 / 4 / 3; display: grid; grid-template-rows: 1fr auto; gap: 14px; min-height: 0; }

@@ -13,8 +13,8 @@ export function ago(t: number, now = Date.now()) {
 }
 
 /** Moves points on a 0 to 100 line apart, keeping their order, so a finger can reach every one. */
-export function spread(at: number[]): number[] {
-	const gap = Math.min(16, 100 / Math.max(1, at.length - 1));
+export function spread(at: number[], width = 0): number[] {
+	const gap = Math.min(width ? Math.max(16, 4400 / width) : 16, 100 / Math.max(1, at.length - 1));
 	let edge = -gap;
 	const right = at.map((x) => (edge = Math.max(x, edge + gap)));
 	edge = 100 + gap;
