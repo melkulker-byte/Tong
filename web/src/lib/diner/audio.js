@@ -18,7 +18,7 @@ export const audible = writable(enabled)
 // A direct link into the flight can have sound enabled in preferences
 // without a playback gesture. Track the audio device separately.
 export const playback = writable('idle')
-let ctx, output, quiet = false, last = -1
+let ctx, output, opening, quiet = false, last = -1
 const samples = new Map()
 const level = () => enabled && !quiet ? 0.43 : 0
 function adjust() {
@@ -41,17 +41,46 @@ function resume() {
     ctx.resume().catch(stateChanged)
   }
 }
-export function unlock() {
-  if (!enabled || quiet || !window.AudioContext) return
+// Opening the default speaker synchronously can block the first navigation
+// for hundreds of milliseconds. Start silent and attach that same output
+// asynchronously when the browser supports it.
+function createContext(deferOutput) {
+  const options = { latencyHint: 'interactive' }
+  if (deferOutput && AudioContext.prototype.setSinkId) {
+    try {
+      return new AudioContext({ ...options, sinkId: { type: 'none' } })
+    } catch { /* The browser may only support a physical output. */ }
+  }
+  return new AudioContext(options)
+}
+async function connectSpeaker(device) {
+  const pending = {}
+  opening = pending
+  try {
+    await device.setSinkId('')
+  } catch {
+    device.close().catch(() => {})
+    ctx = output = undefined
+  }
+  opening = undefined
+  unlock()
+  if (pending.kind) cue(pending.kind)
+}
+export function unlock(deferOutput = false) {
+  if (opening || !enabled || quiet || !window.AudioContext) return
   if (!ctx || ctx.state === 'closed') {
     try {
       last = -1
-      ctx = new AudioContext({ latencyHint: 'interactive' })
+      ctx = createContext(deferOutput)
       output = ctx.createGain()
       output.gain.value = level()
       output.connect(ctx.destination)
       ctx.addEventListener('statechange', stateChanged)
       stateChanged()
+      if (ctx.sinkId?.type === 'none') {
+        void connectSpeaker(ctx)
+        return
+      }
     } catch {
       ctx = output = undefined
       playback.set('blocked')
@@ -61,7 +90,7 @@ export function unlock() {
   resume()
 }
 export function bus() {
-  return level() && ctx && (ctx.state === 'running' || ctx.startRendering) ? { ctx, output } : null
+  return !opening && level() && ctx && (ctx.state === 'running' || ctx.startRendering) ? { ctx, output } : null
 }
 // LiveKit owns the speakers during a conversation. This graph connects only
 // to the browser output. It has no access to the mic, tracks or recorder.
@@ -87,6 +116,11 @@ export function sound(on) {
 }
 export function cue(kind = 'tap') {
   if (!ctx || !level() || kind === 'none' || document.hidden) return
+  if (opening) {
+    // A rapid series of taps should never play back as a burst.
+    opening.kind = kind
+    return
+  }
   const now = ctx.currentTime
   if (now - last < 0.046 && kind === 'tap') return
   last = now
@@ -112,20 +146,24 @@ export function cue(kind = 'tap') {
 export const bell = () => cue('bell')
 
 export function listenToControls() {
+  // Navigation can render while audio connects. Dedicated sound gestures
+  // and the flight still need their normal synchronous unlock.
+  const navigation = 'a[href]:not([data-cue])'
   // Waking the hardware can take longer than the press itself on a cold
   // mobile browser. Touch may only grant activation on release. Leave the
   // sound control to its own click so unlocking can't turn it into a mute.
   function prime(e) {
     if (ctx?.state === 'running' || e.defaultPrevented || !(e.target instanceof Element)) return
     if (e.target.closest('[data-cue=none], :disabled, [aria-disabled=true]')) return
-    if (e.target.closest('button, a[href], summary, input[type=checkbox], [data-soundstage]')) unlock()
+    const control = e.target.closest('button, a[href], summary, input[type=checkbox], [data-soundstage]')
+    if (control) unlock(control.matches(navigation))
   }
   function press(e) {
     if (e.defaultPrevented || !(e.target instanceof Element)) return
     const target = e.target.closest('button, a[href], summary, input[type=checkbox]')
     if (!target) return prime(e)
     if (target.matches(':disabled, [aria-disabled=true], [data-cue=none]')) return
-    unlock()
+    unlock(target.matches(navigation))
     const name = target.dataset.cue
     if (name === 'unlock') return
     if (name) cue(name)

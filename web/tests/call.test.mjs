@@ -76,6 +76,56 @@ before(async () => {
 });
 after(async () => { await browser?.close(); app?.stop(); });
 
+test('Home, Practice and Talks stay interactive through quick tab reversals', async () => {
+ for (const device of [desk, phone]) {
+   const p = await device.context().newPage();
+   try {
+     await p.goto('/');
+     const nav = p.getByRole('navigation', { name: 'Main' });
+     await expect(nav).toBeVisible();
+     // Normal locator clicks retry when an overlay swallows input. Check
+     // the actual hit targets on every frame, including the end of the fade.
+     await nav.evaluate(bar => {
+       const links = Array.from(bar.querySelectorAll('a'));
+       const start = bar.getBoundingClientRect();
+       window.glitches = new Set();
+       function inspect() {
+         const box = bar.getBoundingClientRect();
+         if (box.top !== start.top || box.left !== start.left || box.width !== start.width) {
+           window.glitches.add('tab bar shifted');
+         }
+         for (const a of links) {
+           const r = a.getBoundingClientRect();
+           if (!a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) {
+             window.glitches.add('blocked ' + a.textContent);
+           }
+         }
+         const panels = Array.from(document.querySelectorAll('main > div'));
+         if (panels.length && panels.every(el => Number(getComputedStyle(el).opacity) < .1)) {
+           window.glitches.add('blank frame');
+         }
+         requestAnimationFrame(inspect);
+       }
+       inspect();
+     });
+     for (const name of ['Practice', 'Talks', 'Practice', 'Home', 'Talks']) {
+       const tab = nav.getByRole('link', { name, exact: true });
+       if (device === phone) await tab.tap();
+       else await tab.click();
+       await expect(tab).toHaveAttribute('aria-current', 'page');
+       await expect(p).toHaveTitle(name === 'Home' ? 'Tong · Speak Spanish' : name + ' · Tong');
+     }
+     await expect(p.getByRole('heading', { name: 'No talks yet' })).toBeVisible();
+     await p.waitForTimeout(400);
+     assert.deepEqual(await p.evaluate(() => [...window.glitches]), []);
+     await p.emulateMedia({ reducedMotion: 'reduce' });
+     await nav.getByRole('link', { name: 'Practice' }).press('Enter');
+     await expect(p.getByLabel('Your reply in Spanish')).toBeInViewport();
+     assert.equal(await p.locator('main [inert]').count(), 0);
+   } finally { await p.close(); }
+ }
+});
+
 test('practice works before signing up, and without signal', async () => {
  const p = phone;
  await p.goto('/'); await expect(p.getByRole('heading', { name: 'There’s a seat free' })).toBeVisible(); await shot(p, '01-home-new');

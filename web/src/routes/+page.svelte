@@ -1,10 +1,7 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import Icon from '#lib/Icon.svelte';
 	import Night from '#lib/diner/Night.svelte';
 	import Landmark from '#lib/diner/Landmark.svelte';
-	import { audible } from '#lib/diner/audio.js';
-	import { warmDiner } from '#lib/diner/warm.js';
 	import { store } from '#lib/store.svelte.ts';
 	import { count } from '#lib/time.ts';
 
@@ -13,10 +10,7 @@
 	const last = $derived(store.recaps[0]);
 	const minutes = $derived(Math.round((store.me?.spoken_ms ?? 0) / 60_000));
 	const nights = $derived(store.me?.week.filter(Boolean).length ?? 0);
-	onMount(() => warmDiner($audible));
 </script>
-
-<svelte:head><title>Tong · Speak Spanish</title></svelte:head>
 
 <div class="home">
 	<Night />

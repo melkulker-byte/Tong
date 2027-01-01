@@ -83,8 +83,6 @@
 	function again() { cards = deal(); i = 0; window.scrollTo(0, 0); }
 </script>
 
-<svelte:head><title>Practice · Tong</title></svelte:head>
-
 {#if card}
 	<div class={['solo', { done: step === 'done' }]}>
 		<div class="still">
@@ -92,7 +90,7 @@
 			<div class="shade"></div>
 			{#if phrase}{#key phrase}<Listen text={phrase} />{/key}{/if}
 			{#key i + step}
-			<div class="subs">
+			<div class={['subs', { reveal: i > 0 || step !== 'ask' }]}>
 				{#if step !== 'ask'}<b lang="es">{card.x.better}</b><span>{card.x.better_en}</span>
 				{:else if card.x.cue}<b lang="es">{card.x.cue}</b><span>{card.x.cue_en}</span>
 				{:else}<span>{card.x.scene}</span>{/if}
@@ -105,7 +103,7 @@
 				<div aria-hidden="true">{#each cards as _, n (n)}<i class={{ reached: n <= i }}></i>{/each}</div>
 			</div>
 			{#key i}
-				<div class="question">
+				<div class={['question', { reveal: i > 0 }]}>
 					<p class="where">{card.x.scene}</p>
 					<h1>{card.x.goal}</h1>
 				</div>
@@ -131,7 +129,7 @@
 		</form>
 	</div>
 {:else}
-	<div class="page">
+	<div class={['page', { reveal: i > 0 }]}>
 		<h1>{cards.length ? 'Nice work' : 'Nothing’s waiting'}</h1>
 		{#if waiting.length}<p>These come back when you’re about to forget them. Say one in a call without help and it’s done.</p>
 		{:else}<p>You’ve answered everything here. Talk to someone to find your next moments.</p>{/if}
@@ -147,7 +145,7 @@
 <style>
 	.solo { min-height: var(--view, 100dvh); display: grid; grid-template-rows: minmax(252px, 1fr) auto; padding-bottom: var(--tabs); }
 	.still { position: relative; overflow: hidden; background: #32241c; }
-	.still .subs { position: absolute; z-index: 3; inset: auto 20px 26px; margin: auto; animation: rise .34s var(--ease); }
+	.still .subs { position: absolute; z-index: 3; inset: auto 20px 26px; margin: auto; }
 	.still .shade { background: linear-gradient(#120e0bbb, transparent 31%, transparent 44%, #120d09db 87%); }
 	.reply { display: grid; gap: 17px; width: min(100%,565px); margin: auto; padding: 21px var(--gutter) 24px; }
 	.round, .under { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
@@ -155,7 +153,7 @@
 	.round div { display: flex; gap: 4px; }
 	.round i { width: 22px; height: 4px; border-radius: 4px; background: var(--rise); transition: background-color .26s; }
 	.round i.reached { background: var(--lamp); }
-	.question { animation: rise .28s var(--ease); }
+	.reveal { animation: rise .28s var(--ease); }
 	.where { color: var(--pale); line-height: 1.38; margin-bottom: 9px; text-wrap: pretty; }
 	h1 { font-size: clamp(27px, 7vw, 34px); }
 	.page h1 { font-size: clamp(38px, 9vw, 56px); }

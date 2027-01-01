@@ -29,10 +29,12 @@
       <stop stop-color="#fffbe1"/><stop offset=".32" stop-color="#ffeb9f" stop-opacity=".86"/>
       <stop offset="1" stop-color="#ffcf71" stop-opacity="0"/>
     </radialGradient>
-    <filter id="aura" x="-70%" y="-110%" width="240%" height="320%">
+    <!-- Each glow has one colour. Keep its blur in sRGB and limit the
+         offscreen surface to the stroke plus its visible falloff. -->
+    <filter id="aura" x="-26%" y="-110%" width="152%" height="320%" color-interpolation-filters="sRGB">
       <feGaussianBlur stdDeviation="15"/>
     </filter>
-    <filter id="tube" x="-30%" y="-90%" width="160%" height="280%">
+    <filter id="tube" x="-10%" y="-35%" width="120%" height="170%" color-interpolation-filters="sRGB">
       <feGaussianBlur stdDeviation="4"/>
     </filter>
     <pattern id="checks" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="skewY(-2)">
