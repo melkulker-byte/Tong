@@ -9,8 +9,8 @@ services:
     # Can't be changed later. This is the US East region.
     region: virginia
     branch: main
-    # A deploy interrupts calls, so you choose when.
-    autoDeployTrigger: "off"
+    # Every push to main deploys. A deploy interrupts calls, so set this to "off" before real people use it.
+    autoDeployTrigger: commit
     healthCheckPath: /api/health
     # Never add a disk. Render keeps copies of disks for 7 days, and we promise to delete recordings.
     # One instance only: who is in a call lives in memory.
