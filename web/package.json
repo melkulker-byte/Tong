@@ -25,6 +25,8 @@
     "vite": "^8.4.6"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
     "livekit-client": "^2.26.3"
   },
   "imports": {

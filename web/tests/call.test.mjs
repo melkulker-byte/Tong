@@ -126,6 +126,41 @@ test('Home, Practice and Talks stay interactive through quick tab reversals', as
  }
 });
 
+test('touch feedback follows real actions, even with audio off, and remembers the opt-out', async () => {
+ const p = await browser.newPage({ baseURL: app.origin, isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+ try {
+   await p.addInitScript(() => {
+     localStorage.setItem('tong.sound', 'off');
+     window.pulses = [];
+     Object.defineProperty(navigator, 'vibrate', { value(pattern) { window.pulses.push(pattern); return true; } });
+   });
+   const pulses = () => p.evaluate(() => window.pulses);
+   await p.goto('/');
+   const nav = p.getByRole('navigation', { name: 'Main' });
+   await link(nav, 'Home').tap();
+   await link(nav, 'Practice').tap();
+   const input = p.getByLabel('Your reply in Spanish');
+   await input.fill('prefiero sentarme afuera');
+   assert.deepEqual(await pulses(), [8]);
+   await button(p, 'Send reply').tap();
+   await expect(p.getByText('That works.')).toBeVisible();
+   assert.deepEqual(await pulses(), [8, [9, 42, 14]]);
+   await link(p, 'You').tap();
+   const toggle = p.getByRole('switch', { name: 'Haptic feedback' });
+   await toggle.tap();
+   await p.reload();
+   await expect(toggle).toHaveAttribute('aria-checked', 'false');
+   await link(p, 'Talks').tap();
+   await expect(p.getByText('No talks yet')).toBeVisible();
+   assert.deepEqual(await pulses(), []);
+   await p.goto('/demo');
+   await button(p, 'Preferences').tap();
+   await expect(toggle).toHaveAttribute('aria-checked', 'false');
+   await toggle.tap();
+   assert.deepEqual(await pulses(), [8]);
+ } finally { await p.close(); }
+});
+
 test('practice works before signing up, and without signal', async () => {
  const p = phone;
  await p.goto('/'); await expect(p.getByRole('heading', { name: 'There’s a seat free' })).toBeVisible(); await shot(p, '01-home-new');

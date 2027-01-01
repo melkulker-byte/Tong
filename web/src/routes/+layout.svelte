@@ -73,6 +73,7 @@
 	});
 
 	onMount(() => {
+		if ('Capacitor' in window) void import('#lib/nativeHaptics.ts').catch(() => {});
 		const detach = listenToControls();
 		// On iOS the keyboard shrinks the visual viewport while the layout
 		// viewport stays tall. Keep the active prompt and reply together.

@@ -226,7 +226,7 @@
 			{#if blocked}<p class="oops" role="alert">{blocked}</p><button class="ghost" onclick={look}>Try again</button>{/if}
 			<label class="check"><input type="checkbox" checked={record} disabled={sitting} onchange={(e) => agree(e.currentTarget.checked)} /><span><b>Record our voices for a recap</b>Only if you both say yes. Services we rent turn it into text and don’t keep it. We delete the audio once the recap is written.</span></label>
 			{#if oops}<p class="oops" role="alert">{oops}</p>{/if}
-			<button class="cta" disabled={sitting || looking || changing || cameraBusy || !audio} onclick={sit}>{sitting ? 'Taking your seat' : 'Take your seat'}</button>
+			<button class="cta" data-haptic="press" disabled={sitting || looking || changing || cameraBusy || !audio} onclick={sit}>{sitting ? 'Taking your seat' : 'Take your seat'}</button>
 		</div>
 	</div>
 {:else if call.state === 'leaving' || call.state === 'over'}

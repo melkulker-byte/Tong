@@ -53,7 +53,7 @@
     </div>
     <h1 aria-live="polite">{#key status}<span class="reveal">{status}</span>{/key}</h1>
     <div class="row">
-      <button class="darkbtn" data-cue="off" onclick={() => go()}><X size={17}/>Cancel</button>
+      <button class="darkbtn" data-haptic="step" data-cue="off" onclick={() => go()}><X size={17}/>Cancel</button>
       {#if !found && ($profile.search === 'Wait' || elapsed > 13)}
         <button class="darkbtn" onclick={() => search.found()}>Simulate match</button>
       {/if}

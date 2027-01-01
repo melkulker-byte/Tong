@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import Listen from '#lib/Listen.svelte';
 	import { cue } from '#lib/diner/audio.js';
+	import { haptic } from '#lib/diner/haptics.ts';
 	import { page } from '$app/state';
 	import Icon from '#lib/Icon.svelte';
 	import Person from '#lib/Person.svelte';
@@ -48,6 +49,7 @@
 		else m = miss(c.situation!);
 		say = m ? `${words} We’ll bring this back ${when(m.review.due_at).replace('now', 'soon')}.` : words;
 		step = 'done';
+		haptic(right ? 'success' : 'step');
 		cue(right ? 'check' : 'hint');
 		void reveal(true);
 	}
@@ -59,6 +61,7 @@
 		say = g.say;
 		if (g.verdict === 'different') step = 'compare';
 		else field?.focus();
+		haptic('press');
 		cue('hint');
 		void reveal();
 	}
@@ -68,12 +71,14 @@
 		if (tips > 2) { finish(false, x.why); }
 		else {
 			if (matchMedia('(pointer: fine)').matches) field?.focus();
+			haptic('step');
 			cue('hint');
 			void reveal();
 		}
 	}
 	function move() {
 		i++; typed = ''; say = ''; tips = 0; step = 'ask';
+		haptic(i >= cards.length ? 'success' : 'step');
 		if (i >= cards.length) sync();
 		else {
 			if (matchMedia('(pointer: fine)').matches) field?.focus({ preventScroll: true });

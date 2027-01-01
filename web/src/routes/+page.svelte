@@ -21,8 +21,8 @@
 	<Landmark />
 	<div class="panel">
 		<div class="actions">
-			<a class="cta" href="/invite"><Icon name="cam" />Invite a friend</a>
-			<a class="ghost" href="/practice">
+			<a class="cta" href="/invite" data-haptic="press"><Icon name="cam" />Invite a friend</a>
+			<a class="ghost" href="/practice" data-haptic="step">
 				<Icon name="practice" />
 				{#if due[0]}<span>Go back to that moment<small>{due[0].goal}</small></span>
 				{:else}Practice on your own{/if}

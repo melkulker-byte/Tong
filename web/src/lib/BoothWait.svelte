@@ -4,6 +4,7 @@
 	import Flight from './diner/Flight.svelte';
 	import Sound from './diner/Sound.svelte';
 	import { cue } from './diner/audio.js';
+	import { haptic } from './diner/haptics';
 	import Icon from './Icon.svelte';
 	import type { Invite } from './types/Invite.ts';
 
@@ -30,6 +31,7 @@
 				shared = 'Copied';
 			}
 			cue('check');
+			haptic('success');
 			timer = setTimeout(() => (shared = ''), 3200);
 		} catch (e) {
 			if ((e as Error).name !== 'AbortError') {

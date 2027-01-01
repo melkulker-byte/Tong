@@ -1,5 +1,6 @@
 import { writable } from 'svelte/store'
 import { contact } from './contact.js'
+import { syncHaptics, touchControl } from './haptics'
 
 // The app and demo share this one preference. No personal or practice data
 // crosses the boundary between a rehearsal and a call.
@@ -162,7 +163,10 @@ export function listenToControls() {
     if (e.defaultPrevented || !(e.target instanceof Element)) return
     const target = e.target.closest('button, a[href], summary, input[type=checkbox]')
     if (!target) return prime(e)
-    if (target.matches(':disabled, [aria-disabled=true], [data-cue=none]')) return
+    if (target.matches(':disabled, [aria-disabled=true], [inert] *')) return
+    // Touch feedback works with sound muted. Keep a live conversation quiet.
+    if (!quiet && e.isTrusted) touchControl(target)
+    if (target.matches('[data-cue=none]')) return
     unlock(target.matches(navigation))
     const name = target.dataset.cue
     if (name === 'unlock') return
@@ -174,6 +178,7 @@ export function listenToControls() {
     else cue()
   }
   function sync(e) {
+    syncHaptics(e)
     if (e.key === KEY) apply(read())
   }
   function back() {

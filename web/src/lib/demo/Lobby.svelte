@@ -56,7 +56,7 @@
       </label>
       <p class="fine">Both players must agree. This preview uses simulated audio and video.</p>
     </div>
-    <button class="primary" onclick={join}>
+    <button class="primary" data-haptic="press" onclick={join}>
       Join {$rated ? 'match' : 'booth'}
       <ArrowRight size={18} />
     </button>

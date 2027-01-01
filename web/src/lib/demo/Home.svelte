@@ -3,6 +3,7 @@
   import { profile, mode, popup, go, queue } from './store'
   import { modes } from './data'
   import { cue, unlock } from '../diner/audio.js'
+  import { haptic } from '../diner/haptics'
   import Night from '../diner/Night.svelte'
   import Landmark from '../diner/Landmark.svelte'
   import Diner from '../diner/Diner.svelte'
@@ -26,6 +27,7 @@
     // A swipe or arrow key may be the first gesture, before any clicks.
     unlock()
     $mode = ($mode + dir + modes.length) % modes.length
+    haptic('step')
     cue('step')
   }
   function swipe(e) {
