@@ -66,7 +66,7 @@ Before real people use Tong, change both `plan` lines in [render.yaml](render.ya
 ## Good to know
 
 - **Limits:** 20 sign-ups an hour per network, 20 invites a day per person, 50 calls a day in total and 30 minutes a call. Change them with the settings in [.env.example](.env.example).
-- **Updates:** nothing deploys by itself. Choose **Manual Deploy** in Render when nobody is on a call, because a deploy drops live calls and any recording that's waiting for its recap.
+- **Updates:** every push to `main` deploys by itself. A deploy drops live calls and any recording that's waiting for its recap, so before real people use Tong, set `autoDeployTrigger` to `"off"` in [render.yaml](render.yaml) and choose **Manual Deploy** in Render when nobody is on a call.
 - **One copy only:** don't raise the number of instances. Who's in a call is kept in memory.
 - **Recordings** stay on Render's temporary storage until the recap is written. Never add a disk, because Render keeps copies of disks for 7 days.
 - **Who hears the audio:** OpenRouter passes it to Cohere, and the transcript to a company that runs Qwen. Every request asks only for companies that don't keep data. OpenRouter's one exception is suspected child abuse material, which it may keep and report.
