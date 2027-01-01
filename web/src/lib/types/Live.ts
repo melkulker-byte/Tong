@@ -4,7 +4,7 @@ import type { Person } from "./Person";
 /**
  * Everything about a call that both people should see the same way.
  */
-export type Live = { people: Array<Person>, goals: Array<string>, 
+export type Live = { mission_id: string, people: Array<Person>, goals: Array<string>, 
 /**
  * The id of the surprise, once every goal is ticked.
  */

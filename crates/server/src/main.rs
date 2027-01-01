@@ -8,7 +8,7 @@ mod limits;
 mod live;
 
 use anyhow::{Context, ensure};
-use axum::{Router, extract::DefaultBodyLimit, http::{HeaderValue, header}, middleware, response::Response, routing::{delete, get, post}};
+use axum::{Router, extract::DefaultBodyLimit, http::{HeaderValue, header}, middleware, response::Response, routing::{delete, get, post, put}};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::{net::SocketAddr, path::PathBuf, sync::Arc, time::{SystemTime, UNIX_EPOCH}};
 use tower_http::services::{ServeDir, ServeFile};
@@ -121,6 +121,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/recaps/{call}", get(learn::recap))
         .route("/calls", post(calls::create))
         .route("/calls/{code}", get(calls::invite))
+        .route("/calls/{code}/mission", put(calls::change))
         .route("/calls/{code}/join", post(calls::join))
         .route("/calls/{code}/live", get(live::connect))
         .route("/calls/{code}/audio", post(calls::audio).layer(DefaultBodyLimit::max(1 << 20)))

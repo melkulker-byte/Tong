@@ -1,7 +1,7 @@
 //! Hand-written situations and missions, bundled so practice needs no signal.
 
 use serde::{Deserialize, Serialize};
-use std::sync::LazyLock;
+use std::{collections::HashMap, sync::LazyLock};
 use uuid::Uuid;
 
 /// A word that shows a common mix-up, and what to say about it.
@@ -94,6 +94,11 @@ pub fn situation(id: &str) -> Option<&'static Situation> {
 pub fn mission(id: &str) -> Option<&'static Mission> {
     MISSIONS.iter().find(|m| m.id == id)
 }
+/// The conversation to offer next: a new one if there is one, or else the one from longest ago.
+/// `done` has each mission's id and when it last happened.
+pub fn next_mission(done: &HashMap<String, i64>) -> &'static Mission {
+    MISSIONS.iter().min_by_key(|m| done.get(&m.id)).expect("missions.json isn't empty")
+}
 
 #[cfg(test)]
 mod tests {
@@ -144,6 +149,15 @@ mod tests {
         for id in ["", "/", "day", "friday-dinner", "friday-dinner/", "friday-dinner/nope", "nope/day", "friday-dinner/day/"] {
             assert!(situation(id).is_none(), "{id}");
         }
+    }
+
+    #[test]
+    fn the_next_mission_is_the_one_from_longest_ago() {
+        let next = |done: &[(&str, i64)]| next_mission(&done.iter().map(|(id, at)| (id.to_string(), *at)).collect()).id.as_str();
+        assert_eq!(next(&[]), "friday-dinner");
+        assert_eq!(next(&[("friday-dinner", 5)]), "weekend-trip");
+        assert_eq!(next(&[("weekend-trip", 1), ("friday-dinner", 5)]), "movie-night");
+        assert_eq!(next(&[("weekend-trip", 3), ("friday-dinner", 5), ("movie-night", 2), ("retired", 1)]), "movie-night");
     }
 
     #[test]

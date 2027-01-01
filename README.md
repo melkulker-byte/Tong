@@ -4,7 +4,7 @@ Learn Spanish by talking. Two friends meet on a video call with something to sor
 
 [PLAN.md](PLAN.md) is the long-term plan and [STACK.md](STACK.md) explains the technology.
 
-Choose **Try a demo** on Home for a simulated conversation. Cancel the search to explore Solo, Puzzles, Duels and Ranked. **Invite a friend** starts a real booth. Both paths share the [diner and matchmaking sequence](design/preview/ART.md). The [standalone preview](design/preview/README.md) can also run without the server.
+Choose **Try a demo** on Home for a simulated conversation. Cancel the search to explore Solo, Puzzles, Duels and Ranked. **Invite a friend** opens a real booth with a link you can send right away. You can change the conversation until your friend sits down. Both paths share the [diner and matchmaking sequence](design/preview/ART.md). The [standalone preview](design/preview/README.md) can also run without the server.
 
 ## Run it on this PC
 
@@ -40,10 +40,10 @@ Follow [HOSTING.md](HOSTING.md). Testing by yourself is free, plus $5.80 once if
 ```powershell
 cargo test
 cargo build -p tong-server; node --test tests/api.test.mjs tests/limits.test.mjs tests/openrouter.test.mjs
-npm --prefix web run build; npm --prefix web test
+npm --prefix web run build; npm --prefix web run test:invite; npm --prefix web test
 ```
 
-The last one opens two Chrome browsers that call each other. It needs LiveKit running. Before changing the tutor model, run the judgement test in [ai.rs](crates/server/src/ai.rs): it fails if the model corrects good Spanish.
+`test:invite` goes from Home to a sent link in Chrome. It needs the database but not LiveKit. The last one opens two Chrome browsers that call each other, and needs LiveKit running. Before changing the tutor model, run the judgement test in [ai.rs](crates/server/src/ai.rs): it fails if the model corrects good Spanish.
 
 After changing a type in `crates/core`, run `cargo test -p tong-core --features ts` to update the web app's copy. After changing rules or content, run `npm --prefix web run wasm`.
 

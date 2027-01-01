@@ -265,7 +265,8 @@ test('a phone and a desktop meet, get help, and get a recap that feeds practice'
  await desk.goto('/'); await link(desk, 'Invite a friend').click();
  await button(desk, 'Continue').click(); await expect(desk.getByRole('alert')).toBeVisible();
  await desk.getByLabel('Your name').fill('Theo'); await desk.getByLabel('I’m 18 or older').check(); await shot(desk, '07-name'); await button(desk, 'Continue').click();
- await shot(desk, '08-missions'); await button(desk, /Friday dinner/).click();
+ await expect(desk.getByRole('heading', { name: 'Friday dinner' })).toBeVisible();
+ await expect(button(desk, 'Send the link')).toBeVisible(); await shot(desk, '08-booth');
  await desk.getByLabel(/Record our voices/).check(); await expect(button(desk, 'Take your seat')).toBeEnabled(); await shot(desk, '09-before');
  await button(desk, 'Take your seat').click(); await expect(desk.getByText('Save them a seat')).toBeVisible(); await desk.waitForTimeout(600); await shot(desk, '10-waiting');
  const url = desk.url();

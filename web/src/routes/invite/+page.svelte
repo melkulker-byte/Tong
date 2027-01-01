@@ -1,34 +1,36 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import Hello from '#lib/Hello.svelte';
-	import Icon from '#lib/Icon.svelte';
 	import { api } from '#lib/api.ts';
-	import { missions } from '#lib/core.ts';
 	import { store } from '#lib/store.svelte.ts';
 	import type { Invite } from '#lib/types/Invite.ts';
-	let busy = $state(''), oops = $state('');
+	let busy = $state(false), oops = $state('');
+	const known = $derived(!!store.me);
 
-	async function start(mission_id: string) {
+	/** The server picks the conversation, or hands back a link that's still waiting for someone. */
+	async function open() {
 		if (busy) return;
-		busy = mission_id;
+		busy = true;
 		oops = '';
-		try { const { code } = await api<Invite>('POST', '/calls', { mission_id }); await goto(`/booth/${code}`); }
-		catch (e) { oops = (e as Error).message; busy = ''; }
+		// Replaced, so the back button goes home instead of opening a booth again.
+		try { const { code } = await api<Invite>('POST', '/calls', {}); await goto(`/booth/${code}`, { replace: true }); }
+		catch (e) { oops = (e as Error).message; }
+		busy = false;
 	}
+	$effect(() => { if (known) untrack(open); });
 </script>
 
 <svelte:head><title>Invite a friend · Tong</title></svelte:head>
 
-<div class={['page', { welcome: !store.me }]}>
-	{#if !store.me}
+<div class={['page', { welcome: !known }]}>
+	{#if !known}
 		<Hello title="What’s your first name?" />
+	{:else if oops}
+		<h1>Your booth isn’t open yet</h1>
+		<p class="oops" role="alert">{oops}</p>
+		<button class="cta" onclick={open}>Try again</button><a class="ghost" href="/practice">Practice on your own</a>
 	{:else}
-		<h1>Pick a conversation</h1>
-		<p>You’ll get a link to share once you take your seat.</p>
-		{#each missions as m (m.id)}
-			<button class="row" data-haptic="step" aria-busy={busy === m.id} disabled={!!busy} onclick={() => start(m.id)}><span><b>{m.title}</b>{m.brief}</span>
-				{#if busy === m.id}<span role="status">Opening…</span>{:else}<Icon name="arrow" />{/if}</button>
-		{/each}
-		{#if oops}<p class="oops" role="alert">{oops}</p>{/if}
+		<h1 role="status">Opening your booth</h1>
 	{/if}
 </div>
