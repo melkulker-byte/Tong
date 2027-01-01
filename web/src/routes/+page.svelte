@@ -1,21 +1,23 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Icon from '#lib/Icon.svelte';
+	import SeatCard from '#lib/SeatCard.svelte';
 	import Night from '#lib/diner/Night.svelte';
 	import Landmark from '#lib/diner/Landmark.svelte';
 	import { partner } from '#lib/partner.svelte.ts';
+	import { saved } from '#lib/saved.svelte.ts';
 	import { store } from '#lib/store.svelte.ts';
 	import { count } from '#lib/time.ts';
 
 	const now = Date.now();
-	onMount(() => void partner.check());
+	onMount(() => { void partner.check(); void saved.check(); });
 	const due = $derived(store.moments.filter((m) => !m.closed_at && m.review.due_at <= now));
 	const last = $derived(store.recaps[0]);
 	const minutes = $derived(Math.round((store.me?.spoken_ms ?? 0) / 60_000));
 	const nights = $derived(store.me?.week.filter(Boolean).length ?? 0);
 </script>
 
-<div class="home">
+<div class={['home', { carded: saved.seat }]}>
 	<Night />
 	<div class="hello">
 		<h1>There’s a seat free</h1>
@@ -23,6 +25,7 @@
 	</div>
 	<Landmark />
 	<div class="panel">
+		{#if saved.seat}{#key saved.seat.code}<div class="card"><SeatCard seat={saved.seat} /></div>{/key}{/if}
 		<div class={['actions', { pair: partner.open }]}>
 			{#if partner.open}<a class="cta" href="/partner" data-haptic="press"><Icon name="mic" />Find a partner</a>{/if}
 			<a class="cta" href="/invite" data-haptic="press"><Icon name="cam" />Invite a friend</a>
@@ -66,6 +69,7 @@
 	.panel { display: grid; justify-items: center; gap: 11px; }
 	.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(100%, 550px); }
 	.actions a { min-height: 61px; font-size: 18px; }
+	.card { width: min(100%, 550px); }
 	.actions .ghost { background: #2a2723; }
 	.pair .ghost { grid-column: 1 / -1; }
 	.ghost small { display: block; font-size: 14px; color: var(--pale); font-weight: 475; max-width: 30ch; margin-top: 3px; }
@@ -95,6 +99,9 @@
 	@media (max-height: 690px) {
 		.home { padding-block: calc(var(--bar) + 14px) calc(var(--tabs) + 4px); }
 		.hello p { font-size: 16px; margin-top: 7px; }
+		/* Leaves the diner some room. */
+		.carded .hello p { display: none; }
+		.card { margin-bottom: 7px; }
 		.actions a { min-height: 49px; }
 		.actions { gap: 8px; }
 		.panel { gap: 1px; }

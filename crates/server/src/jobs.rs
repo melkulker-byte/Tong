@@ -1,6 +1,6 @@
 //! Recaps run after the call, from a queue in Postgres, so a restart never loses one.
 
-use crate::{App, ai, calls::{self, Call}, error::Result, learn, limits, now};
+use crate::{App, ai, calls::{self, Call}, error::Result, learn, limits, now, seats};
 use anyhow::Context;
 use sqlx::{PgConnection, types::Json as Db};
 use std::time::Duration;
@@ -16,7 +16,7 @@ const ARRIVE: i64 = 45_000;
 /// Leaves a "working on it" recap for each person, so the app has something to show at once.
 pub async fn queue(tx: &mut PgConnection, call: Uuid) -> Result<()> {
     let c: Call = sqlx::query_as("SELECT * FROM calls WHERE id = $1").bind(call).fetch_one(&mut *tx).await?;
-    for me in [c.host, c.guest].into_iter().flatten() {
+    for me in c.people() {
         let body = blank(tx, &c, me).await?;
         sqlx::query("INSERT INTO recaps (call_id, player_id, created_at, body) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING").bind(call).bind(me).bind(now()).bind(Db(body)).execute(&mut *tx).await?;
     }
@@ -78,7 +78,7 @@ async fn next(app: &App) -> Result<bool> {
     let status = match &heard { Ok(Some(_)) if app.ai.tutor.is_some() => RecapStatus::Ready, Ok(_) => RecapStatus::HelpOnly, Err(_) => RecapStatus::Failed };
     let heard = heard.ok().flatten().unwrap_or_default();
     let mut tx = app.db.begin().await?;
-    for me in [c.host, c.guest].into_iter().flatten() {
+    for me in c.people() {
         let mine = heard.iter().find(|h| h.player == me);
         write(&mut tx, &c, me, status, mine).await?;
     }
@@ -176,11 +176,12 @@ pub async fn sweep(app: App) {
         every.tick().await;
         app.limits.forget_old();
         sqlx::query("DELETE FROM meetings WHERE made_at < $1").bind(now() - limits::DAY).execute(&app.db).await.ok();
-        let open: Vec<(Uuid, Option<i64>, i64, bool)> = sqlx::query_as("SELECT id, started_at, created_at, matched FROM calls WHERE ended_at IS NULL").fetch_all(&app.db).await.unwrap_or_default();
-        for (id, started, created, matched) in open {
+        let open: Vec<(Uuid, Option<i64>, i64, bool, bool)> = sqlx::query_as("SELECT id, started_at, created_at, matched, saved_for IS NOT NULL FROM calls WHERE ended_at IS NULL").fetch_all(&app.db).await.unwrap_or_default();
+        for (id, started, created, matched, saved) in open {
             let long = match started {
                 Some(s) => now() - s > app.cfg.longest_call,
-                None if matched => now() - created > ARRIVE,
+                None if saved && now() - created > seats::KEPT => true,
+                None if matched && !saved => now() - created > ARRIVE,
                 None => app.hub.here_since(id).is_some_and(|t| now() - t > ALONE),
             };
             if long {
@@ -188,7 +189,7 @@ pub async fn sweep(app: App) {
                 continue;
             }
             let Some(empty) = app.hub.empty_since(id, boot) else { continue };
-            let patience = if started.is_some() { 2 * 60_000 } else { 24 * 60 * 60_000 };
+            let patience = if started.is_some() { 2 * 60_000 } else if saved { seats::KEPT } else { limits::DAY };
             if now() - empty.max(created) > patience {
                 calls::finish(&app, id, None).await.ok();
                 app.hub.forget(id);

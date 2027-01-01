@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SaveSeat from './SaveSeat.svelte';
 	import { api } from './api.ts';
 	import { sync } from './store.svelte.ts';
 	import type { Again } from './types/Again.ts';
@@ -30,7 +31,7 @@
 {#if again.ask}
 	<section aria-label="Talk to {partner} again?">
 		<div aria-live="polite">
-			{#if again.both}<b>You both want to talk again</b><p>{partner} said yes too. Tong can’t set up that talk for you yet.</p>
+			{#if again.both}<b>You both want to talk again</b><p>{partner} said yes too.</p>
 			{:else if changing || again.mine === null}<b>Talk to {partner} again?</b><p>{partner} only finds out if you both say yes.</p>
 			{:else if again.mine}<b>You said yes</b><p>If {partner} does too, you’ll both see it here.</p>
 			{:else}<b>You said no</b><p>{partner} won’t be told.</p>{/if}
@@ -38,6 +39,7 @@
 		{#if changing || again.mine === null}
 			<div class="pick"><button class="ghost" disabled={busy} onclick={() => answer(false)}>No</button><button class="ghost" disabled={busy} onclick={() => answer(true)}>Yes</button></div>
 		{:else if !again.both}<button class="change" onclick={() => (changing = true)}>Change</button>{/if}
+		{#if again.both}<div class="seat"><SaveSeat {call} {partner} /></div>{/if}
 		{#if oops}<p class="oops" role="alert">{oops}</p>{/if}
 	</section>
 {/if}
@@ -46,7 +48,11 @@
 	section { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px 14px; padding: 14px 18px; border-radius: 20px; background: var(--deep); }
 	b { font-size: 18px; font-weight: 650; letter-spacing: -.02em; }
 	section p { padding: 0; font-size: 15px; color: var(--pale); }
-	.oops { grid-column: 1 / -1; }
+	.oops, .seat { grid-column: 1 / -1; }
+	.seat:empty { display: none; }
+	/* It's already on a card of its own. */
+	.seat > :global(.save) { padding: 0; }
+	.seat > :global(.save > div:first-child) { padding: 0; }
 	.pick { display: flex; gap: 8px; }
 	.pick button { min-height: 46px; min-width: 62px; padding-inline: 16px; }
 	.change { min-height: 44px; padding-left: 12px; color: var(--lamp); font-size: 16px; font-weight: 600; }

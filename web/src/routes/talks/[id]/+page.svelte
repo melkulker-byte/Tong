@@ -5,6 +5,7 @@
 	import Icon from '#lib/Icon.svelte';
 	import Listen from '#lib/Listen.svelte';
 	import Person from '#lib/Person.svelte';
+	import SaveSeat from '#lib/SaveSeat.svelte';
 	import { api, ApiError } from '#lib/api.ts';
 	import { store, sync } from '#lib/store.svelte.ts';
 	import { clock, spread } from '#lib/time.ts';
@@ -66,7 +67,7 @@
 
 {#snippet more()}
 	{#if r?.again}<Again call={r.call_id} partner={r.partner} bind:again={r.again} />
-	{:else if r}<a class="ghost" href="/invite">Talk to {r.partner} again</a>{/if}
+	{:else if r}<SaveSeat call={r.call_id} partner={r.partner} />{/if}
 {/snippet}
 
 {#if r && fix}

@@ -31,9 +31,9 @@
 	</div>
 	<div class="invite">
 		<h2 role="status">
-			{#if matched}{partner ?? 'Your friend'} is here{:else if reconnecting}Reconnecting{:else if invite.mine}Save them a seat{:else}Waiting for {invite.host}{/if}
+			{#if matched}{partner ?? 'Your friend'} is here{:else if reconnecting}Reconnecting{:else if invite.mine && !invite.saved_for}Save them a seat{:else}Waiting for {invite.mine ? invite.saved_for : invite.host}{/if}
 		</h2>
-		{#if !matched && invite.mine}
+		{#if !matched && invite.mine && !invite.matched && !invite.guest}
 			<SendLink code={invite.code} />
 		{/if}
 	</div>

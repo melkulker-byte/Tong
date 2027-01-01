@@ -4,7 +4,7 @@ Learn Spanish by talking. Two friends meet on a video call with something to sor
 
 [PLAN.md](PLAN.md) is the long-term plan and [STACK.md](STACK.md) explains the technology.
 
-Choose **Try a demo** on Home for a simulated conversation. Cancel the search to explore Solo, Puzzles, Duels and Ranked. **Invite a friend** opens a real booth with a link you can send right away. You can change the conversation until your friend sits down. **Find a partner** matches you by voice with someone else who is waiting. It's switched off until the safety pieces in PLAN.md exist, and [HOSTING.md](HOSTING.md#find-a-partner) explains how to test it. All three share the [diner and matchmaking sequence](design/preview/ART.md). The [standalone preview](design/preview/README.md) can also run without the server.
+Choose **Try a demo** on Home for a simulated conversation. Cancel the search to explore Solo, Puzzles, Duels and Ranked. **Invite a friend** opens a real booth with a link you can send right away. You can change the conversation until your friend sits down. **Find a partner** matches you by voice with someone else who is waiting. It's switched off until the safety pieces in PLAN.md exist, and [HOSTING.md](HOSTING.md#find-a-partner) explains how to test it. After a talk, **Save them a seat** on the recap sets up another one with the same partner. They see it on Home for a week, and nobody else can take it. Two people Tong matched both have to say yes first, and stay on voice only. The demo and both kinds of call share the [diner and matchmaking sequence](design/preview/ART.md). The [standalone preview](design/preview/README.md) can also run without the server.
 
 ## Run it on this PC
 
@@ -39,14 +39,14 @@ Follow [HOSTING.md](HOSTING.md). Testing by yourself is free, plus $5.80 once if
 
 ```powershell
 cargo test
-cargo build -p tong-server; node --test tests/api.test.mjs tests/matching.test.mjs tests/limits.test.mjs tests/openrouter.test.mjs
-npm --prefix web run build; npm --prefix web run test:invite; npm --prefix web run test:partner; npm --prefix web test
+cargo build -p tong-server; node --test tests/api.test.mjs tests/matching.test.mjs tests/seats.test.mjs tests/limits.test.mjs tests/openrouter.test.mjs
+npm --prefix web run build; npm --prefix web run test:invite; npm --prefix web run test:partner; npm --prefix web run test:seat; npm --prefix web test
 ```
 
-`test:invite` goes from Home to a sent link in Chrome, and `test:partner` takes two people from Home to the same booth. They need the database but not LiveKit. The last one opens two Chrome browsers that call each other, and needs LiveKit running. Before changing the tutor model, run the judgement test in [ai.rs](crates/server/src/ai.rs): it fails if the model corrects good Spanish.
+`test:invite` goes from Home to a sent link in Chrome, and `test:partner` takes two people from Home to the same booth. `test:seat` saves a seat on a recap and finds it on the partner's Home. They need the database but not LiveKit. The last one opens two Chrome browsers that call each other, and needs LiveKit running. Before changing the tutor model, run the judgement test in [ai.rs](crates/server/src/ai.rs): it fails if the model corrects good Spanish.
 
 After changing a type in `crates/core`, run `cargo test -p tong-core --features ts` to update the web app's copy. After changing rules or content, run `npm --prefix web run wasm`.
 
 ## Your data
 
-Audio is saved only when both people say yes. It's deleted once the recap is written, or as soon as either person says no. Deleting your data in the app also removes your words from your friends' recaps. Who Tong offered you as a partner, even if you skipped, is kept for a day so you don't meet twice in it. Your answer to "Talk to them again?" stays with the call, and the other person sees it only if you both say yes.
+Audio is saved only when both people say yes. It's deleted once the recap is written, or as soon as either person says no. Deleting your data in the app also removes your words from your friends' recaps. Who Tong offered you as a partner, even if you skipped, is kept for a day so you don't meet twice in it. Your answer to "Talk to them again?" stays with the call, and the other person sees it only if you both say yes. When you save someone a seat, we keep who it was for and when. If either of you deletes their data, the seat closes.
