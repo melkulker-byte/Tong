@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
+use uuid::Uuid;
 
 /// A word that shows a common mix-up, and what to say about it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -58,8 +59,17 @@ pub struct Mission {
     pub opener: String,
     pub opener_en: String,
     pub goals: Vec<Goal>,
+    /// Surprises that upset the plan once every goal is done. Each call gets one.
+    pub twists: Vec<Goal>,
     /// Help for when every goal is done, or the moment fits none of them.
     pub spare: Exercise,
+}
+
+impl Mission {
+    /// Picked by the call's id, so both people always get the same one and nothing needs saving.
+    pub fn twist(&self, call_id: Uuid) -> &Goal {
+        &self.twists[(call_id.as_u128() % self.twists.len() as u128) as usize]
+    }
 }
 
 static SITUATIONS: LazyLock<Vec<Situation>> =
@@ -91,7 +101,7 @@ mod tests {
         let ids: HashSet<_> = situations().iter().map(|s| &s.id).collect();
         assert_eq!(ids.len(), situations().len(), "duplicate situation id");
         let all = situations().iter().map(|s| &s.exercise)
-            .chain(missions().iter().flat_map(|m| m.goals.iter().map(|g| &g.help).chain([&m.spare])));
+            .chain(missions().iter().flat_map(|m| m.goals.iter().chain(&m.twists).map(|g| &g.help).chain([&m.spare])));
         for x in all {
             assert_eq!(x.hints.len(), 2, "{} needs a hint and a starter", x.goal);
             assert_eq!(grade(x, &x.better).verdict, Verdict::Right, "{} rejects its own answer", x.better);
@@ -108,5 +118,45 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn every_mission_has_two_twists() {
+        for m in missions() {
+            assert_eq!(m.twists.len(), 2, "{}", m.id);
+            let ids: HashSet<_> = m.goals.iter().chain(&m.twists).map(|g| &g.id).collect();
+            assert_eq!(ids.len(), m.goals.len() + 2, "{} uses an id twice", m.id);
+            for t in &m.twists {
+                let x = &t.help;
+                assert!([&t.label, &x.scene, &x.cue, &x.cue_en, &x.better_en, &x.why].iter().all(|s| !s.is_empty()), "{} has a gap", t.id);
+                assert!(!x.accept.is_empty(), "{} accepts only one answer", t.id);
+                // Spain says sitio where most of Latin America says lugar.
+                for said in x.accept.iter().flat_map(|p| text::expand(p)).chain([text::words(&x.better)]) {
+                    let spain = said.join(" ").replace("lugar", "sitio");
+                    assert_eq!(grade(x, &spain).verdict, Verdict::Right, "{spain}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_call_keeps_its_twist() {
+        for m in missions() {
+            let pick = |n| &m.twist(Uuid::from_u128(n)).id;
+            assert_eq!([pick(6), pick(7), pick(6)], [&m.twists[0].id, &m.twists[1].id, &m.twists[0].id]);
+        }
+    }
+
+    #[test]
+    fn twists_accept_natural_spanish() {
+        let right = |mission: &str, twist: usize, answers: &[&str]| for a in answers {
+            assert_eq!(grade(&super::mission(mission).unwrap().twists[twist].help, a).verdict, Verdict::Right, "{a}");
+        };
+        right("friday-dinner", 0, &["¿Y si lo dejamos para otro día?", "Mejor vayamos otro día."]);
+        right("friday-dinner", 1, &["Busquemos un sitio vegetariano.", "¿Por qué no buscamos un restaurante con platos vegetarianos?"]);
+        right("weekend-trip", 0, &["Mejor vayamos a un museo.", "¿Y si vamos al museo?"]);
+        right("weekend-trip", 1, &["Busquemos un sitio más barato.", "Necesitamos algo más económico."]);
+        right("movie-night", 0, &["¿Y si vamos a otro sitio?", "Vayamos a otro lugar.", "¿Por qué no la vemos en otro lado?"]);
+        right("movie-night", 1, &["Veamos algo más corto.", "Mejor vemos una película más corta."]);
     }
 }

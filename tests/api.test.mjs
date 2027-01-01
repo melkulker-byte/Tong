@@ -81,6 +81,44 @@ test('a call belongs to two people', async () => {
   assert.equal((await host.call('POST', `/calls/${code}/join`)).status, 410);
 });
 
+test('one more thing: settling the plan upsets it for both', async () => {
+  const { host, guest, code, id: call } = await seated(false), line = async p => (await p.call('POST', `/calls/${code}/help`)).data.exercise.better;
+  const tick = (p, id, done = true) => p.tell({ t: 'goal', id, done });
+  const lines = { closed: '¿Lo dejamos para otro día?', 'no-meat': 'Busquemos un lugar con opciones vegetarianas.' };
+  // Too early: both twists are ignored, and so is a made-up one.
+  for (const id of [...Object.keys(lines), 'nope']) tick(host, id);
+  tick(host, 'day'); tick(guest, 'seat');
+  let l = await host.until(l => l.goals.length === 2, 'two goals');
+  assert.deepEqual([l.goals.toSorted(), l.twist, l.twist_done], [['day', 'seat'], null, false]);
+  assert.equal(await line(host), '¿A qué hora nos vemos?');
+
+  tick(guest, 'time');
+  const { twist } = await host.until(l => l.twist, 'a twist');
+  assert.equal((await guest.until(l => l.twist, 'a twist')).twist, twist);
+  assert.ok(lines[twist]);
+  assert.equal(await line(host), lines[twist]); assert.equal(await line(guest), lines[twist]);
+
+  // The twist this call didn't get is as wrong as a made-up one.
+  for (const id of [...Object.keys(lines).filter(id => id !== twist), 'nope']) tick(host, id);
+  tick(host, 'day', false); l = await guest.until(l => l.goals.length === 2, 'a goal undone');
+  assert.deepEqual([l.twist, l.twist_done], [null, false]);
+  assert.equal(await line(guest), 'El viernes me viene bien.');
+  // Ignored again until the plan is settled again, and then it's the same twist.
+  tick(host, twist); tick(host, 'day'); l = await guest.until(l => l.twist, 'the twist again');
+  assert.deepEqual([l.twist, l.twist_done], [twist, false]);
+
+  tick(guest, twist); l = await host.until(l => l.twist_done, 'twist sorted');
+  assert.deepEqual([l.goals.toSorted(), l.twist], [['day', 'seat', 'time'], twist], 'still 3 of 3');
+  assert.equal(await line(host), 'Déjame pensar un momento.');
+
+  // Someone who reloads hears it all again.
+  guest.ws.close(); await host.until(l => !l.people[1].here, 'guest gone');
+  guest.live = null; await guest.enter(code); l = await guest.until(l => l.people.every(p => p.here), 'guest back');
+  assert.deepEqual([l.twist, l.twist_done], [twist, true]);
+  await host.call('POST', `/calls/${code}/end`);
+  assert.deepEqual((await guest.recap(call)).fixes.map(f => f.exercise.better), [lines[twist], 'El viernes me viene bien.']);
+});
+
 test('nothing is recorded without two yeses, and a no deletes it', async () => {
   const { host, guest, code, id } = await seated(false);
   host.tell({ t: 'record', yes: true }); await guest.until(l => l.people[0].record, 'one yes');

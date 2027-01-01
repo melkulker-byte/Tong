@@ -37,6 +37,10 @@ wire! {
     pub struct Live {
         pub people: Vec<Person>,
         pub goals: Vec<String>,
+        /// The id of the surprise, once every goal is ticked.
+        pub twist: Option<String>,
+        /// Kept out of `goals`, where a tab from before twists would count "4 of 3".
+        pub twist_done: bool,
         pub started_at: Option<i64>,
         /// Calls have a time limit, because every minute costs money.
         pub ends_at: Option<i64>,
